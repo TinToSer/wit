@@ -16,6 +16,7 @@
   } from 'lucide-svelte';
   import { api } from '../api';
   import ComparatorHost from './ComparatorHost.svelte';
+  import SplitHandle from './SplitHandle.svelte';
   import type { AiAnnotation, BranchInfo, CommitDetail, CommitNode } from '../types';
 
   interface Props {
@@ -36,6 +37,20 @@
     '#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#fb7185',
     '#2dd4bf', '#60a5fa', '#c084fc', '#4ade80', '#facc15', '#f97316',
   ];
+
+  // Persisted resizable split panel widths
+  let leftPaneWidth = $state(Number(localStorage.getItem('wit.graph.leftWidth')) || 520);
+  let filesPaneWidth = $state(Number(localStorage.getItem('wit.graph.filesWidth')) || 235);
+
+  function setLeftPaneWidth(w: number) {
+    leftPaneWidth = w;
+    try { localStorage.setItem('wit.graph.leftWidth', String(w)); } catch {}
+  }
+
+  function setFilesPaneWidth(w: number) {
+    filesPaneWidth = w;
+    try { localStorage.setItem('wit.graph.filesWidth', String(w)); } catch {}
+  }
 
   let commits = $state<CommitNode[]>([]);
   let maxLanes = $state(1);
@@ -144,6 +159,9 @@
     const ctx = canvasEl.getContext('2d');
     if (!ctx) return;
 
+    const surfaceBg =
+      getComputedStyle(document.documentElement).getPropertyValue('--wit-surface-1').trim() || '#0d1321';
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.lineCap = 'round';
@@ -170,7 +188,6 @@
           ctx.moveTo(x1, topY);
           ctx.bezierCurveTo(x1, y, x2, topY + 6, x2, y);
         } else {
-          // to_parent
           ctx.moveTo(x1, y);
           if (x1 === x2) {
             ctx.lineTo(x2, botY);
@@ -181,7 +198,6 @@
         ctx.stroke();
       }
 
-      // Draw commit dot
       const cx = laneX(c.lane);
       const col = COLORS[c.color_idx % COLORS.length];
       const isSelected = c.sha === selectedSha;
@@ -195,7 +211,7 @@
 
       ctx.beginPath();
       ctx.arc(cx, y, c.parents.length > 1 ? 4.8 : 4, 0, Math.PI * 2);
-      ctx.fillStyle = c.parents.length > 1 ? '#0d1321' : col;
+      ctx.fillStyle = c.parents.length > 1 ? surfaceBg : col;
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = col;
@@ -280,8 +296,11 @@
 </script>
 
 <div class="flex h-full overflow-hidden">
-  <!-- Left: Graph List -->
-  <div class="w-[46%] min-w-[380px] flex flex-col border-r border-border-subtle bg-surface-1">
+  <!-- Left: Resizable Graph List -->
+  <div
+    style="width: {leftPaneWidth}px;"
+    class="shrink-0 flex flex-col bg-surface-1 overflow-hidden"
+  >
     <!-- Filter Bar -->
     <div class="p-2.5 border-b border-border-subtle space-y-2">
       <div class="flex items-center gap-2">
@@ -296,6 +315,7 @@
           />
         </div>
         <select
+          aria-label="Filter commits by branch"
           bind:value={branchFilter}
           onchange={() => loadGraph(false)}
           class="px-2.5 py-1.5 rounded-xl bg-surface-0 border border-border-strong text-xs text-text-1 max-w-[140px]"
@@ -363,24 +383,23 @@
           {@const rowIdx = startIdx + idx}
           {@const isSelected = commit.sha === selectedSha}
           {@const aiNotes = annotationsBySha.get(commit.sha) ?? []}
-          <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-          <div
+          <button
+            type="button"
             onclick={() => selectCommit(commit.sha)}
             style="transform: translateY({rowIdx * ROW_H}px); height: {ROW_H}px; padding-left: {graphWidth + 4}px;"
-            class="absolute top-0 left-0 right-0 flex items-center gap-2 pr-3 cursor-pointer border-b border-border-subtle/50 transition-colors {isSelected
-              ? 'bg-accent/12'
+            class="absolute top-0 left-0 right-0 w-full text-left flex items-center gap-2 pr-3 cursor-pointer border-b border-border-subtle/50 transition-colors {isSelected
+              ? 'bg-accent/14'
               : 'hover:bg-surface-2/70'}"
           >
-            <!-- Ref badges -->
             {#each commit.refs.slice(0, 3) as r}
               <span
                 class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold font-mono flex items-center gap-1 {r.is_head
                   ? 'bg-accent text-slate-950'
                   : r.kind === 'tag'
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                    ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30'
                     : r.kind === 'remote_branch'
                       ? 'bg-accent-2/15 text-accent-2 border border-accent-2/30'
-                      : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'}"
+                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'}"
               >
                 {r.name}
               </span>
@@ -399,7 +418,7 @@
             <span class="shrink-0 font-mono text-[11px] text-text-3">{commit.short_sha}</span>
             <span class="shrink-0 text-[11px] text-text-3 hidden xl:inline w-24 truncate text-right">{commit.author_name}</span>
             <span class="shrink-0 text-[10px] text-text-3 w-14 text-right">{formatRelTime(commit.author_time)}</span>
-          </div>
+          </button>
         {/each}
       </div>
 
@@ -412,8 +431,18 @@
     </div>
   </div>
 
-  <!-- Right: Commit Inspector + File Comparator -->
-  <div class="flex-1 flex flex-col overflow-hidden bg-surface-0">
+  <!-- Draggable Split Divider Bar between Graph & Inspector -->
+  <SplitHandle
+    size={leftPaneWidth}
+    min={280}
+    max={920}
+    defaultSize={520}
+    onResize={setLeftPaneWidth}
+    label="Resize commit graph and inspector panes"
+  />
+
+  <!-- Right: Commit Inspector + Resizable File Comparator -->
+  <div class="flex-1 min-w-0 flex flex-col overflow-hidden bg-surface-0">
     {#if detailLoading}
       <div class="flex items-center justify-center h-full text-xs text-text-2 gap-2">
         <Loader2 class="w-4 h-4 animate-spin text-accent" /> Loading commit...
@@ -527,12 +556,11 @@
             {c.short_sha} <Copy class="w-3 h-3" />
           </button>
           <span>{new Date(c.author_time * 1000).toLocaleString()}</span>
-          <span class="text-emerald-400 font-mono">+{detail.stats.additions}</span>
-          <span class="text-red-400 font-mono">-{detail.stats.deletions}</span>
+          <span class="text-emerald-600 dark:text-emerald-400 font-mono">+{detail.stats.additions}</span>
+          <span class="text-red-600 dark:text-red-400 font-mono">-{detail.stats.deletions}</span>
           <span>{detail.files.length} file(s)</span>
         </div>
 
-        <!-- Inline AI Review Annotations -->
         {#if commitNotes.length > 0}
           <div class="space-y-1.5 pt-1">
             {#each commitNotes as note}
@@ -548,9 +576,12 @@
         {/if}
       </div>
 
-      <!-- Changed files list + Comparator split -->
+      <!-- Changed files list + Draggable SplitHandle + Comparator -->
       <div class="flex-1 flex overflow-hidden">
-        <div class="w-60 shrink-0 border-r border-border-subtle bg-surface-1/60 overflow-y-auto">
+        <div
+          style="width: {filesPaneWidth}px;"
+          class="shrink-0 bg-surface-1/60 overflow-y-auto"
+        >
           <div class="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-text-3 border-b border-border-subtle">
             Changed Files ({detail.files.length})
           </div>
@@ -563,10 +594,10 @@
             >
               <span
                 class="w-4 text-center font-mono text-[10px] font-bold shrink-0 {f.status === 'added'
-                  ? 'text-emerald-400'
+                  ? 'text-emerald-600 dark:text-emerald-400'
                   : f.status === 'deleted'
-                    ? 'text-red-400'
-                    : 'text-amber-400'}"
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-amber-600 dark:text-amber-400'}"
               >
                 {f.status[0].toUpperCase()}
               </span>
@@ -576,7 +607,16 @@
           {/each}
         </div>
 
-        <div class="flex-1 overflow-hidden">
+        <SplitHandle
+          size={filesPaneWidth}
+          min={150}
+          max={480}
+          defaultSize={235}
+          onResize={setFilesPaneWidth}
+          label="Resize changed files list and comparator pane"
+        />
+
+        <div class="flex-1 min-w-0 overflow-hidden">
           {#if selectedFile}
             <ComparatorHost
               {repo}

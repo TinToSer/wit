@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --color-surface-0: var(--wit-surface-0);
@@ -23,13 +24,21 @@
   --wit-surface-1: #ffffff;
   --wit-surface-2: #f1f5f9;
   --wit-surface-3: #e2e8f0;
-  --wit-border-subtle: rgba(15, 23, 42, 0.08);
-  --wit-border-strong: rgba(15, 23, 42, 0.16);
+  --wit-border-subtle: rgba(15, 23, 42, 0.09);
+  --wit-border-strong: rgba(15, 23, 42, 0.18);
   --wit-text-1: #0f172a;
   --wit-text-2: #475569;
-  --wit-text-3: #94a3b8;
+  --wit-text-3: #64748b;
   --wit-accent: #0284c7;
   --wit-accent-2: #7c3aed;
+
+  /* Crisp Light-Mode Diff Tokens */
+  --wit-diff-add-bg: rgba(16, 185, 129, 0.13);
+  --wit-diff-add-fg: #065f46;
+  --wit-diff-add-hl: rgba(16, 185, 129, 0.34);
+  --wit-diff-del-bg: rgba(239, 68, 68, 0.12);
+  --wit-diff-del-fg: #991b1b;
+  --wit-diff-del-hl: rgba(239, 68, 68, 0.30);
 }
 
 :root.dark {
@@ -44,6 +53,14 @@
   --wit-text-3: #64748b;
   --wit-accent: #38bdf8;
   --wit-accent-2: #a78bfa;
+
+  /* Crisp Dark-Mode Diff Tokens */
+  --wit-diff-add-bg: rgba(16, 185, 129, 0.13);
+  --wit-diff-add-fg: #a7f3d0;
+  --wit-diff-add-hl: rgba(16, 185, 129, 0.36);
+  --wit-diff-del-bg: rgba(239, 68, 68, 0.13);
+  --wit-diff-del-fg: #fecaca;
+  --wit-diff-del-hl: rgba(239, 68, 68, 0.36);
 }
 
 * {
@@ -61,6 +78,24 @@ body,
   font-size: 13px;
 }
 
+/* Diff line utilities using theme tokens */
+.wit-diff-add {
+  background: var(--wit-diff-add-bg);
+  color: var(--wit-diff-add-fg);
+}
+.wit-diff-add-hl {
+  background: var(--wit-diff-add-hl);
+  border-radius: 3px;
+}
+.wit-diff-del {
+  background: var(--wit-diff-del-bg);
+  color: var(--wit-diff-del-fg);
+}
+.wit-diff-del-hl {
+  background: var(--wit-diff-del-hl);
+  border-radius: 3px;
+}
+
 /* Slim, subtle scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
@@ -70,11 +105,11 @@ body,
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.24);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.4);
+  background: rgba(148, 163, 184, 0.42);
 }
 
 /* GPU-friendly animations */

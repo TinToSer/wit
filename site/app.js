@@ -130,15 +130,44 @@ fetch('https://api.github.com/repos/TinToSer/wit')
     });
   });
 
+  const swipeBox = document.getElementById('swipe-box');
   const range = document.getElementById('swipe-range');
   const beforeLayer = document.getElementById('before-layer');
   const divider = document.getElementById('swipe-divider');
-  if (range && beforeLayer && divider) {
-    range.addEventListener('input', () => {
-      const v = Number(range.value);
+  if (swipeBox && range && beforeLayer && divider) {
+    const applySwipe = (pct) => {
+      const v = Math.max(2, Math.min(98, pct));
       beforeLayer.style.clipPath = `inset(0 ${100 - v}% 0 0)`;
       divider.style.left = `${v}%`;
+      range.value = String(Math.round(v));
+    };
+
+    range.addEventListener('input', () => applySwipe(Number(range.value)));
+
+    let dragging = false;
+    const updateFromClientX = (clientX) => {
+      const rect = swipeBox.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      applySwipe(((clientX - rect.left) / rect.width) * 100);
+    };
+
+    swipeBox.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      dragging = true;
+      swipeBox.classList.add('dragging');
+      swipeBox.setPointerCapture(e.pointerId);
+      updateFromClientX(e.clientX);
     });
+    swipeBox.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      updateFromClientX(e.clientX);
+    });
+    const endSwipe = () => {
+      dragging = false;
+      swipeBox.classList.remove('dragging');
+    };
+    swipeBox.addEventListener('pointerup', endSwipe);
+    swipeBox.addEventListener('pointercancel', endSwipe);
   }
 })();
 

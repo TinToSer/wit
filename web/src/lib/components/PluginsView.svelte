@@ -130,16 +130,17 @@
 
         <div class="grid grid-cols-3 gap-3">
           <div>
-            <label class="block text-[11px] text-text-2 mb-1">Plugin ID</label>
-            <input bind:value={newId} class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
+            <label for="plg-id" class="block text-[11px] text-text-2 mb-1">Plugin ID</label>
+            <input id="plg-id" bind:value={newId} class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
           </div>
           <div>
-            <label class="block text-[11px] text-text-2 mb-1">Display Name</label>
-            <input bind:value={newName} class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs" />
+            <label for="plg-name" class="block text-[11px] text-text-2 mb-1">Display Name</label>
+            <input id="plg-name" bind:value={newName} class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs" />
           </div>
           <div>
-            <label class="block text-[11px] text-text-2 mb-1">Execution Tier</label>
+            <label for="plg-kind" class="block text-[11px] text-text-2 mb-1">Execution Tier</label>
             <select
+              id="plg-kind"
               bind:value={newKind}
               onchange={() => {
                 if (newKind === 'cli') newEntry = 'difft';
@@ -155,35 +156,35 @@
 
         <div class="grid grid-cols-3 gap-3">
           <div class="col-span-2">
-            <label class="block text-[11px] text-text-2 mb-1">Matched File Extensions (comma-separated)</label>
-            <input bind:value={newExtensions} placeholder="svg, xml, sql, pdf" class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
+            <label for="plg-ext" class="block text-[11px] text-text-2 mb-1">Matched File Extensions (comma-separated)</label>
+            <input id="plg-ext" bind:value={newExtensions} placeholder="svg, xml, sql, pdf" class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
           </div>
           <div>
-            <label class="block text-[11px] text-text-2 mb-1">Priority</label>
-            <input type="number" bind:value={newPriority} class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
+            <label for="plg-prio" class="block text-[11px] text-text-2 mb-1">Priority</label>
+            <input id="plg-prio" type="number" bind:value={newPriority} class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
           </div>
         </div>
 
         {#if newKind === 'web'}
           <div>
-            <label class="block text-[11px] text-text-2 mb-1">HTML / JavaScript Comparator Source (<code class="font-mono">index.html</code>)</label>
-            <textarea bind:value={newEntry} rows="10" class="w-full p-3 rounded-xl bg-surface-0 border border-border-strong text-xs font-mono text-text-1"></textarea>
+            <label for="plg-src" class="block text-[11px] text-text-2 mb-1">HTML / JavaScript Comparator Source (<code class="font-mono">index.html</code>)</label>
+            <textarea id="plg-src" bind:value={newEntry} rows="10" class="w-full p-3 rounded-xl bg-surface-0 border border-border-strong text-xs font-mono text-text-1"></textarea>
           </div>
         {:else if newKind === 'cli'}
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-[11px] text-text-2 mb-1">Executable Command</label>
-              <input bind:value={newEntry} placeholder="e.g. difft, python, node" class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
+              <label for="plg-cmd" class="block text-[11px] text-text-2 mb-1">Executable Command</label>
+              <input id="plg-cmd" bind:value={newEntry} placeholder="e.g. difft, python, node" class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
             </div>
             <div>
-              <label class="block text-[11px] text-text-2 mb-1">Arguments (supports <code class="font-mono">&#123;&#123;left&#125;&#125; &#123;&#123;right&#125;&#125; &#123;&#123;path&#125;&#125;</code>)</label>
-              <input bind:value={newArgs} class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
+              <label for="plg-args" class="block text-[11px] text-text-2 mb-1">Arguments (supports <code class="font-mono">&#123;&#123;left&#125;&#125; &#123;&#123;right&#125;&#125; &#123;&#123;path&#125;&#125;</code>)</label>
+              <input id="plg-args" bind:value={newArgs} class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
             </div>
           </div>
         {:else}
           <div>
-            <label class="block text-[11px] text-text-2 mb-1">WASM filename inside plugin directory</label>
-            <input bind:value={newEntry} placeholder="comparator.wasm" class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
+            <label for="plg-wasm" class="block text-[11px] text-text-2 mb-1">WASM filename inside plugin directory</label>
+            <input id="plg-wasm" bind:value={newEntry} placeholder="comparator.wasm" class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
           </div>
         {/if}
 

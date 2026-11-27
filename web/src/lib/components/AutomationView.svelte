@@ -301,12 +301,12 @@
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
-            <label class="block text-[11px] text-text-2 mb-1">Rule Name</label>
-            <input bind:value={editing.name} class="w-full px-3 py-2 rounded-xl bg-surface-0 border border-border-strong text-xs" />
+            <label for="rule-name" class="block text-[11px] text-text-2 mb-1">Rule Name</label>
+            <input id="rule-name" bind:value={editing.name} class="w-full px-3 py-2 rounded-xl bg-surface-0 border border-border-strong text-xs" />
           </div>
           <div>
-            <label class="block text-[11px] text-text-2 mb-1">Trigger Event</label>
-            <select bind:value={editing.trigger} class="w-full px-3 py-2 rounded-xl bg-surface-0 border border-border-strong text-xs">
+            <label for="rule-trigger" class="block text-[11px] text-text-2 mb-1">Trigger Event</label>
+            <select id="rule-trigger" bind:value={editing.trigger} class="w-full px-3 py-2 rounded-xl bg-surface-0 border border-border-strong text-xs">
               <option value="remote_fetch">Remote Auto-Fetch (New Commits)</option>
               <option value="local_commit">Local Commit</option>
               <option value="branch_change">Branch Switch / Checkout</option>
@@ -316,8 +316,8 @@
             </select>
           </div>
           <div>
-            <label class="block text-[11px] text-text-2 mb-1">Scope (blank = all watched repos)</label>
-            <input bind:value={editing.repo_path} placeholder={repo || 'All repositories'} class="w-full px-3 py-2 rounded-xl bg-surface-0 border border-border-strong text-xs font-mono" />
+            <label for="rule-scope" class="block text-[11px] text-text-2 mb-1">Scope (blank = all watched repos)</label>
+            <input id="rule-scope" bind:value={editing.repo_path} placeholder={repo || 'All repositories'} class="w-full px-3 py-2 rounded-xl bg-surface-0 border border-border-strong text-xs font-mono" />
           </div>
         </div>
 
@@ -326,20 +326,20 @@
           <div class="text-xs font-semibold text-text-1">Conditions (When to Fire)</div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label class="block text-[11px] text-text-2 mb-1">Branch Globs (comma-separated)</label>
-              <input bind:value={branchGlobsStr} placeholder="main, release/*, feature/*" class="w-full px-3 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
+              <label for="cond-br" class="block text-[11px] text-text-2 mb-1">Branch Globs (comma-separated)</label>
+              <input id="cond-br" bind:value={branchGlobsStr} placeholder="main, release/*, feature/*" class="w-full px-3 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
             </div>
             <div>
-              <label class="block text-[11px] text-text-2 mb-1">Changed File Globs (comma-separated)</label>
-              <input bind:value={fileGlobsStr} placeholder="src/**/*.rs, *.sql, package.json" class="w-full px-3 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
+              <label for="cond-files" class="block text-[11px] text-text-2 mb-1">Changed File Globs (comma-separated)</label>
+              <input id="cond-files" bind:value={fileGlobsStr} placeholder="src/**/*.rs, *.sql, package.json" class="w-full px-3 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
             </div>
             <div>
-              <label class="block text-[11px] text-text-2 mb-1">Diff Content Regex (matches added/removed lines!)</label>
-              <input bind:value={editing.conditions.diff_pattern_regex} placeholder="(?i)(TODO|SECRET|DROP TABLE|unsafe)" class="w-full px-3 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
+              <label for="cond-diff" class="block text-[11px] text-text-2 mb-1">Diff Content Regex (matches added/removed lines!)</label>
+              <input id="cond-diff" bind:value={editing.conditions.diff_pattern_regex} placeholder="(?i)(TODO|SECRET|DROP TABLE|unsafe)" class="w-full px-3 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
             </div>
             <div>
-              <label class="block text-[11px] text-text-2 mb-1">Commit Message Regex (optional)</label>
-              <input bind:value={editing.conditions.commit_message_regex} placeholder="^feat|^fix|BREAKING" class="w-full px-3 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
+              <label for="cond-msg" class="block text-[11px] text-text-2 mb-1">Commit Message Regex (optional)</label>
+              <input id="cond-msg" bind:value={editing.conditions.commit_message_regex} placeholder="^feat|^fix|BREAKING" class="w-full px-3 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
             </div>
           </div>
         </div>

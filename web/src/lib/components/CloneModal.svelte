@@ -88,16 +88,21 @@
 </script>
 
 {#if open}
-  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
   <div
+    role="dialog"
+    aria-modal="true"
+    aria-label="Clone Repository"
     class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 wit-glass p-4"
     transition:fade={{ duration: 160 }}
-    onclick={(e) => {
-      if (e.target === e.currentTarget && !submitting) onClose();
-    }}
   >
+    <button
+      type="button"
+      aria-label="Close clone dialog"
+      onclick={() => !submitting && onClose()}
+      class="fixed inset-0 cursor-default"
+    ></button>
     <div
-      class="w-full max-w-xl rounded-2xl bg-surface-1 border border-border-strong shadow-2xl overflow-hidden"
+      class="relative z-10 w-full max-w-xl rounded-2xl bg-surface-1 border border-border-strong shadow-2xl overflow-hidden"
       transition:scale={{ duration: 200, start: 0.95, easing: cubicOut }}
     >
       <!-- Header -->

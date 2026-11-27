@@ -13,6 +13,7 @@
   } from 'lucide-svelte';
   import { api } from '../api';
   import ComparatorHost from './ComparatorHost.svelte';
+  import SplitHandle from './SplitHandle.svelte';
   import type { ConflictFile, RepoStatus, StatusEntry } from '../types';
 
   interface Props {
@@ -23,6 +24,12 @@
   }
 
   let { repo, status, onRepoMutated, onToast }: Props = $props();
+
+  let sidebarWidth = $state(Number(localStorage.getItem('wit.changes.sidebarWidth')) || 320);
+  function setSidebarWidth(w: number) {
+    sidebarWidth = w;
+    try { localStorage.setItem('wit.changes.sidebarWidth', String(w)); } catch {}
+  }
 
   let selected = $state<{ entry: StatusEntry; group: 'staged' | 'unstaged' | 'untracked' | 'conflicted' } | null>(null);
   let conflictData = $state<ConflictFile | null>(null);
@@ -144,15 +151,15 @@
 </script>
 
 <div class="flex h-full overflow-hidden">
-  <!-- Left Sidebar: File Lists & Commit Box -->
-  <div class="w-80 shrink-0 border-r border-border-subtle bg-surface-1 flex flex-col overflow-hidden">
+  <!-- Left Resizable Sidebar: File Lists & Commit Box -->
+  <div style="width: {sidebarWidth}px;" class="shrink-0 bg-surface-1 flex flex-col overflow-hidden">
     <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-border-subtle">
       <span class="text-xs font-semibold text-text-1">Working Tree</span>
       <div class="flex items-center gap-1">
         <button
           onclick={() => doStage([])}
           title="Stage all changes"
-          class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 text-[11px] font-medium flex items-center gap-1"
+          class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25 text-[11px] font-medium flex items-center gap-1"
         >
           <Plus class="w-3 h-3" /> All
         </button>
@@ -176,15 +183,15 @@
     <div class="flex-1 overflow-y-auto divide-y divide-border-subtle">
       {#if status?.conflicted.length}
         <div class="p-2">
-          <div class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-red-400 flex items-center gap-1">
+          <div class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 flex items-center gap-1">
             <AlertTriangle class="w-3 h-3" /> Conflicts ({status.conflicted.length})
           </div>
           {#each status.conflicted as item}
             <button
               onclick={() => selectItem(item, 'conflicted')}
               class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-mono flex items-center justify-between gap-2 {selected?.entry.path === item.path && selected.group === 'conflicted'
-                ? 'bg-red-500/20 text-red-300'
-                : 'text-red-300/80 hover:bg-surface-2'}"
+                ? 'bg-red-500/20 text-red-700 dark:text-red-300'
+                : 'text-red-600 dark:text-red-300/80 hover:bg-surface-2'}"
             >
               <span class="truncate">{item.path}</span>
               <span class="text-[10px] font-bold">U</span>
@@ -193,10 +200,9 @@
         </div>
       {/if}
 
-      <!-- Staged -->
       <div class="p-2">
         <div class="flex items-center justify-between px-2 py-1">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
             Staged ({status?.staged.length ?? 0})
           </span>
           {#if status?.staged.length}
@@ -223,10 +229,9 @@
         {/each}
       </div>
 
-      <!-- Unstaged -->
       <div class="p-2">
         <div class="flex items-center justify-between px-2 py-1">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
             Modified ({status?.unstaged.length ?? 0})
           </span>
         </div>
@@ -242,14 +247,14 @@
             <button
               onclick={() => doStage([item.path])}
               title="Stage"
-              class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-surface-3 text-emerald-400"
+              class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-surface-3 text-emerald-600 dark:text-emerald-400"
             >
               <Plus class="w-3 h-3" />
             </button>
             <button
               onclick={() => doDiscard(item.path)}
               title="Discard changes"
-              class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-surface-3 text-red-400"
+              class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-surface-3 text-red-600 dark:text-red-400"
             >
               <Undo2 class="w-3 h-3" />
             </button>
@@ -257,7 +262,6 @@
         {/each}
       </div>
 
-      <!-- Untracked -->
       <div class="p-2">
         <div class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-text-3">
           Untracked ({status?.untracked.length ?? 0})
@@ -274,14 +278,14 @@
             <button
               onclick={() => doStage([item.path])}
               title="Stage file"
-              class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-surface-3 text-emerald-400"
+              class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-surface-3 text-emerald-600 dark:text-emerald-400"
             >
               <Plus class="w-3 h-3" />
             </button>
             <button
               onclick={() => doDiscard(item.path)}
               title="Delete untracked file"
-              class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-surface-3 text-red-400"
+              class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-surface-3 text-red-600 dark:text-red-400"
             >
               <Undo2 class="w-3 h-3" />
             </button>
@@ -335,13 +339,22 @@
     </div>
   </div>
 
+  <!-- Draggable Split Divider Bar -->
+  <SplitHandle
+    size={sidebarWidth}
+    min={230}
+    max={580}
+    defaultSize={320}
+    onResize={setSidebarWidth}
+    label="Resize working tree sidebar and diff pane"
+  />
+
   <!-- Right Main Area: Diff / Comparator / 3-Way Conflict Resolver -->
-  <div class="flex-1 overflow-hidden bg-surface-0">
+  <div class="flex-1 min-w-0 overflow-hidden bg-surface-0">
     {#if selected?.group === 'conflicted' && conflictData}
-      <!-- 3-Way Merge Conflict Resolver -->
       <div class="flex flex-col h-full">
         <div class="flex items-center justify-between px-4 py-2.5 border-b border-border-subtle bg-red-500/10">
-          <div class="flex items-center gap-2 text-xs text-red-300 font-semibold">
+          <div class="flex items-center gap-2 text-xs text-red-700 dark:text-red-300 font-semibold">
             <AlertTriangle class="w-4 h-4" />
             <span>3-Way Merge Conflict: {conflictData.path}</span>
           </div>

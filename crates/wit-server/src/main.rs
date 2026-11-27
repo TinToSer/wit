@@ -3,20 +3,20 @@ mod state;
 
 use clap::Parser;
 use state::AppState;
+use std::io::Write;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 use tokio::sync::broadcast;
-use tracing::info;
 use tracing_subscriber::EnvFilter;
 use wit_automation::{AutomationDaemon, LiveEvent, WitStore};
 use wit_core::GitEngine;
 use wit_plugins::PluginManager;
 
 #[derive(Parser, Debug)]
-#[command(name = "wit", version, about = "wit — High-performance Web Git Client")]
+#[command(name = "wit", version, about = "wit — High-Performance Web Git Client")]
 struct Cli {
     /// Host interface to bind
     #[arg(long, default_value = "127.0.0.1")]
@@ -37,13 +37,120 @@ struct Cli {
     /// Enable Automation Mode on startup
     #[arg(long, default_value_t = false)]
     automation: bool,
+
+    /// Automatically open the Web UI in the default browser
+    #[arg(long, default_value_t = false)]
+    open: bool,
+
+    /// Suppress the ASCII startup banner
+    #[arg(long, default_value_t = false)]
+    no_banner: bool,
+}
+
+#[cfg(windows)]
+fn enable_windows_ansi() {
+    use std::ffi::c_void;
+    const STD_OUTPUT_HANDLE: u32 = 0xFFFF_FFF5; // -11i32 as u32
+    const ENABLE_VIRTUAL_TERMINAL_PROCESSING: u32 = 0x0004;
+    unsafe extern "system" {
+        fn GetStdHandle(nStdHandle: u32) -> *mut c_void;
+        fn GetConsoleMode(hConsoleHandle: *mut c_void, lpMode: *mut u32) -> i32;
+        fn SetConsoleMode(hConsoleHandle: *mut c_void, dwMode: u32) -> i32;
+        fn SetConsoleOutputCP(wCodePageID: u32) -> i32;
+    }
+    unsafe {
+        let _ = SetConsoleOutputCP(65001); // UTF-8
+        let handle = GetStdHandle(STD_OUTPUT_HANDLE);
+        let mut mode: u32 = 0;
+        if GetConsoleMode(handle, &mut mode) != 0 {
+            let _ = SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn enable_windows_ansi() {}
+
+fn print_startup_banner(
+    url: &str,
+    repo: Option<&PathBuf>,
+    automation_enabled: bool,
+    plugin_count: usize,
+    watched_repos: usize,
+) {
+    enable_windows_ansi();
+
+    const CYAN: &str = "\x1b[38;2;56;189;248m";
+    const VIOLET: &str = "\x1b[38;2;167;139;250m";
+    const EMERALD: &str = "\x1b[38;2;52;211;153m";
+    const AMBER: &str = "\x1b[38;2;251;191;36m";
+    const BOLD: &str = "\x1b[1m";
+    const DIM: &str = "\x1b[2m";
+    const RESET: &str = "\x1b[0m";
+
+    let ver = env!("CARGO_PKG_VERSION");
+    let repo_display = repo
+        .map(|p| truncate_mid(&p.to_string_lossy(), 44))
+        .unwrap_or_else(|| "None (open or clone in Web UI)".to_string());
+    let auto_display = if automation_enabled {
+        format!("{EMERALD}ACTIVE{RESET} {DIM}(auto-fetch + FS watcher){RESET}")
+    } else {
+        format!("{AMBER}STANDBY{RESET} {DIM}(toggle in UI or --automation){RESET}")
+    };
+
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out);
+    let _ = writeln!(out, "  {CYAN}{BOLD}██╗    ██╗{VIOLET}██╗{EMERALD}████████╗{RESET}");
+    let _ = writeln!(out, "  {CYAN}{BOLD}██║    ██║{VIOLET}██║{EMERALD}╚══██╔══╝{RESET}   {BOLD}wit v{ver}{RESET} {DIM}— High-Performance Web Git Client{RESET}");
+    let _ = writeln!(out, "  {CYAN}{BOLD}██║ █╗ ██║{VIOLET}██║{EMERALD}   ██║   {RESET}   {DIM}Rust · gitoxide · imara-diff · wasmi · Svelte 5{RESET}");
+    let _ = writeln!(out, "  {CYAN}{BOLD}██║███╗██║{VIOLET}██║{EMERALD}   ██║   {RESET}");
+    let _ = writeln!(out, "  {CYAN}{BOLD}╚███╔███╔╝{VIOLET}██║{EMERALD}   ██║   {RESET}   {EMERALD}●{RESET} {DIM}100% Free Commercial MIT · Minimal RAM/CPU{RESET}");
+    let _ = writeln!(out, "  {CYAN}{BOLD} ╚══╝╚══╝ {VIOLET}╚═╝{EMERALD}   ╚═╝   {RESET}");
+    let _ = writeln!(out);
+    let _ = writeln!(out, "  {DIM}──────────────────────────────────────────────────────────────────{RESET}");
+    let _ = writeln!(out, "  {CYAN}│{RESET}  {BOLD}Web UI      {CYAN}➜{RESET}  {CYAN}{BOLD}{url}{RESET}");
+    let _ = writeln!(out, "  {VIOLET}│{RESET}  {BOLD}Repository  {VIOLET}➜{RESET}  {repo_display}");
+    let _ = writeln!(out, "  {EMERALD}│{RESET}  {BOLD}Automation  {EMERALD}➜{RESET}  {auto_display}");
+    let _ = writeln!(out, "  {AMBER}│{RESET}  {BOLD}Plugins     {AMBER}➜{RESET}  {plugin_count} file comparator(s) loaded · watching {watched_repos} repo(s)");
+    let _ = writeln!(out, "  {DIM}│{RESET}  {BOLD}Shortcuts   {DIM}➜  Ctrl+K Command Palette · Ctrl+C to stop server{RESET}");
+    let _ = writeln!(out, "  {DIM}──────────────────────────────────────────────────────────────────{RESET}");
+    let _ = writeln!(out);
+    let _ = out.flush();
+}
+
+fn truncate_mid(s: &str, max_chars: usize) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    if chars.len() <= max_chars {
+        return s.to_string();
+    }
+    let keep = (max_chars.saturating_sub(3)) / 2;
+    let start: String = chars[..keep].iter().collect();
+    let end: String = chars[chars.len() - keep..].iter().collect();
+    format!("{}...{}", start, end)
+}
+
+fn open_in_browser(url: &str) {
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", url])
+            .spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(url).spawn();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+    }
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("wit=info,info")),
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("wit=warn,warn")),
         )
         .compact()
         .init();
@@ -81,7 +188,6 @@ async fn main() -> anyhow::Result<()> {
     let (events_tx, _) = broadcast::channel::<LiveEvent>(256);
     let daemon = AutomationDaemon::new(git.clone(), store.clone(), events_tx.clone());
 
-    // Resolve default repository (CLI --repo or current working dir if inside a git repo)
     let candidate_repo = cli.repo.or_else(|| std::env::current_dir().ok());
     let mut default_repo = None;
     if let Some(ref p) = candidate_repo {
@@ -93,7 +199,6 @@ async fn main() -> anyhow::Result<()> {
         }
     }
 
-    // Also watch previously opened repositories
     for (rpath, _, _, watch_enabled) in store.list_recent_repos() {
         if watch_enabled {
             let pb = PathBuf::from(&rpath);
@@ -107,7 +212,7 @@ async fn main() -> anyhow::Result<()> {
 
     let started_at = Instant::now();
 
-    // Lightweight self-process telemetry broadcaster (updates every 3s, measures ONLY our own PID!)
+    // Lightweight self-process telemetry broadcaster (updates every 3s, measures ONLY our own PID)
     {
         let tx = events_tx.clone();
         let store_c = store.clone();
@@ -139,6 +244,10 @@ async fn main() -> anyhow::Result<()> {
         .map(|d| d.join("web").join("dist"))
         .filter(|d| d.exists());
 
+    let plugin_count = plugins.list().len();
+    let watched_repos = daemon.watched_count();
+    let automation_enabled = store.get_automation_config().enabled;
+
     let state = AppState {
         git,
         plugins,
@@ -146,15 +255,30 @@ async fn main() -> anyhow::Result<()> {
         daemon,
         events: events_tx,
         started_at,
-        default_repo,
+        default_repo: default_repo.clone(),
         dev_web_dist,
     };
 
     let app = routes::build_router(state);
     let addr: SocketAddr = format!("{}:{}", cli.host, cli.port).parse()?;
-    info!("wit server listening at http://{}", addr);
+    let url = format!("http://{}", addr);
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
+
+    if !cli.no_banner {
+        print_startup_banner(
+            &url,
+            default_repo.as_ref(),
+            automation_enabled,
+            plugin_count,
+            watched_repos,
+        );
+    }
+
+    if cli.open {
+        open_in_browser(&url);
+    }
+
     axum::serve(listener, app).await?;
     Ok(())
 }

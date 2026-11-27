@@ -4,14 +4,26 @@
   <meta charset="UTF-8" />
   <style>
     :root {
-      --bg: #0b1120;
-      --surface: #111827;
-      --border: #1e293b;
+      --bg: #070b14;
+      --surface: #0d1321;
+      --border: rgba(148, 163, 184, 0.14);
       --text: #e2e8f0;
+      --heading: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --add: rgba(34, 197, 94, 0.14);
-      --del: rgba(239, 68, 68, 0.14);
+      --code-bg: rgba(148, 163, 184, 0.15);
+      --pre-bg: #050811;
+    }
+    :root[data-theme="light"] {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: rgba(15, 23, 42, 0.12);
+      --text: #1e293b;
+      --heading: #0f172a;
+      --muted: #64748b;
+      --accent: #0284c7;
+      --code-bg: rgba(15, 23, 42, 0.08);
+      --pre-bg: #f1f5f9;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -23,6 +35,7 @@
       height: 100vh;
       display: flex;
       flex-direction: column;
+      overflow: hidden;
     }
     .bar {
       display: flex;
@@ -42,18 +55,36 @@
       font-weight: 600;
       font-size: 11px;
     }
-    .grid {
+    .split {
       flex: 1;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+      display: flex;
       overflow: hidden;
+      position: relative;
     }
     .pane {
       overflow: auto;
       padding: 18px 22px;
-      border-right: 1px solid var(--border);
+      min-width: 120px;
     }
-    .pane:last-child { border-right: none; }
+    .divider {
+      width: 6px;
+      cursor: col-resize;
+      background: transparent;
+      display: flex;
+      justify-content: center;
+      flex-shrink: 0;
+      touch-action: none;
+    }
+    .divider::after {
+      content: "";
+      width: 2px;
+      height: 100%;
+      background: var(--border);
+      transition: background 0.15s;
+    }
+    .divider:hover::after, .divider.dragging::after {
+      background: var(--accent);
+    }
     .pane-title {
       font-size: 11px;
       text-transform: uppercase;
@@ -63,19 +94,19 @@
       padding-bottom: 6px;
       border-bottom: 1px solid var(--border);
     }
-    h1, h2, h3 { margin: 12px 0 6px; color: #f8fafc; }
+    h1, h2, h3 { margin: 12px 0 6px; color: var(--heading); }
     h1 { font-size: 1.45em; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
     h2 { font-size: 1.2em; }
     p { margin: 6px 0; }
     code {
-      background: rgba(148, 163, 184, 0.15);
+      background: var(--code-bg);
       padding: 1px 5px;
       border-radius: 4px;
       font-family: ui-monospace, monospace;
       font-size: 0.92em;
     }
     pre {
-      background: #060a14;
+      background: var(--pre-bg);
       border: 1px solid var(--border);
       padding: 10px;
       border-radius: 8px;
@@ -94,14 +125,15 @@
 <body>
   <div class="bar">
     <span id="meta">Waiting for wit-comparator-sdk payload...</span>
-    <span class="badge">Web Plugin · Sandboxed</span>
+    <span class="badge">Web Plugin · Sandboxed · Draggable Split</span>
   </div>
-  <div class="grid">
-    <div class="pane">
+  <div class="split" id="split">
+    <div class="pane" id="left-pane" style="width: 50%">
       <div class="pane-title" id="left-title">Before</div>
       <div id="left-body"></div>
     </div>
-    <div class="pane">
+    <div class="divider" id="divider" title="Drag left/right to resize"></div>
+    <div class="pane" id="right-pane" style="flex: 1">
       <div class="pane-title" id="right-title">After</div>
       <div id="right-body"></div>
     </div>
@@ -111,7 +143,7 @@
       return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
     function renderMd(md) {
-      if (!md) return '<em style="color:#64748b">(empty)</em>';
+      if (!md) return '<em style="color:var(--muted)">(empty)</em>';
       let out = escapeHtml(md);
       out = out.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
       out = out.replace(/^### (.+)$/gm, '<h3>$1</h3>');
@@ -125,9 +157,32 @@
       out = out.replace(/\n{2,}/g, '</p><p>');
       return '<p>' + out + '</p>';
     }
+
+    // Directly draggable center divider inside the Markdown Web Plugin too!
+    const split = document.getElementById('split');
+    const leftPane = document.getElementById('left-pane');
+    const divider = document.getElementById('divider');
+    let dragging = false;
+    divider.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      dragging = true;
+      divider.classList.add('dragging');
+      divider.setPointerCapture(e.pointerId);
+    });
+    divider.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const r = split.getBoundingClientRect();
+      const pct = Math.max(20, Math.min(80, ((e.clientX - r.left) / r.width) * 100));
+      leftPane.style.width = pct + '%';
+    });
+    const endDrag = () => { dragging = false; divider.classList.remove('dragging'); };
+    divider.addEventListener('pointerup', endDrag);
+    divider.addEventListener('pointercancel', endDrag);
+
     window.addEventListener('message', (ev) => {
       const msg = ev.data;
       if (!msg || msg.type !== 'wit:compare') return;
+      document.documentElement.dataset.theme = msg.theme === 'light' ? 'light' : 'dark';
       document.getElementById('meta').textContent =
         `${msg.filePath} · ${msg.leftText.length} B → ${msg.rightText.length} B`;
       document.getElementById('left-title').textContent = msg.leftLabel || 'Before';

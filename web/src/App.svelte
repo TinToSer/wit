@@ -22,6 +22,7 @@
   } from 'lucide-svelte';
   import { api, connectLiveEvents } from './lib/api';
   import CloneModal from './lib/components/CloneModal.svelte';
+  import OpenRepoModal from './lib/components/OpenRepoModal.svelte';
   import CommitGraph from './lib/components/CommitGraph.svelte';
   import ChangesView from './lib/components/ChangesView.svelte';
   import BranchesToolsView from './lib/components/BranchesToolsView.svelte';
@@ -55,6 +56,7 @@
   let refreshSeq = $state(0);
 
   let cloneOpen = $state(false);
+  let openRepoModal = $state(false);
   let activeCloneJobId = $state<string | null>(null);
   let cloneProgress = $state<CloneProgress | null>(null);
 
@@ -103,6 +105,7 @@
   function toggleTheme() {
     darkMode = !darkMode;
     document.documentElement.classList.toggle('dark', darkMode);
+    try { localStorage.setItem('wit.theme', darkMode ? 'dark' : 'light'); } catch {}
   }
 
   async function refreshRepo() {
@@ -139,19 +142,8 @@
     }
   }
 
-  async function promptOpenLocal() {
-    const p = prompt('Enter path to local Git repository (or new folder to initialize):', currentRepo || 'C:\\Users\\DYDX\\');
-    if (!p) return;
-    try {
-      await openRepoPath(p);
-    } catch {
-      if (confirm(`"${p}" is not a Git repository. Initialize a new Git repository there?`)) {
-        const info = await api.initRepo(p);
-        currentRepo = info.path;
-        await refreshRepo();
-        pushToast(`Initialized new repo at ${info.path}`, 'ok');
-      }
-    }
+  function promptOpenLocal() {
+    openRepoModal = true;
   }
 
   async function doSync(kind: 'fetch' | 'pull' | 'push') {
@@ -197,6 +189,13 @@
 
   // Bootstrap app & WebSocket stream
   $effect(() => {
+    try {
+      const savedTheme = localStorage.getItem('wit.theme');
+      if (savedTheme === 'light') {
+        darkMode = false;
+        document.documentElement.classList.remove('dark');
+      }
+    } catch {}
     (async () => {
       try {
         const [rec, cfg, runList] = await Promise.all([
@@ -543,7 +542,7 @@
       {/if}
     </div>
     <div class="flex items-center gap-3 shrink-0">
-      <span class="flex items-center gap-1 text-emerald-400" title="Backend process resident memory (RSS)">
+      <span class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400" title="Backend process resident memory (RSS)">
         <MemoryStick class="w-3 h-3" /> {stats.rss_mb.toFixed(1)} MB
       </span>
       <span class="flex items-center gap-1 text-accent" title="Backend process CPU usage">
@@ -555,6 +554,14 @@
 </div>
 
 <!-- Modals -->
+<OpenRepoModal
+  open={openRepoModal}
+  {currentRepo}
+  {recentRepos}
+  onClose={() => (openRepoModal = false)}
+  onOpened={(rp) => openRepoPath(rp)}
+/>
+
 <CloneModal
   open={cloneOpen}
   activeProgress={cloneProgress}

@@ -30,14 +30,16 @@
 </script>
 
 {#if open}
-  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
   <div
+    role="dialog"
+    aria-modal="true"
+    aria-label="Command Palette"
     class="fixed inset-0 z-50 flex items-start justify-center pt-[14vh] bg-black/55 wit-glass p-4"
     transition:fade={{ duration: 120 }}
-    onclick={(e) => e.target === e.currentTarget && onClose()}
   >
+    <button type="button" aria-label="Close command palette" onclick={onClose} class="fixed inset-0 cursor-default"></button>
     <div
-      class="w-full max-w-lg rounded-2xl bg-surface-1 border border-border-strong shadow-2xl overflow-hidden"
+      class="relative z-10 w-full max-w-lg rounded-2xl bg-surface-1 border border-border-strong shadow-2xl overflow-hidden"
       transition:scale={{ duration: 150, start: 0.96 }}
     >
       <div class="flex items-center gap-2.5 px-4 py-3 border-b border-border-subtle">
