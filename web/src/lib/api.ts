@@ -58,6 +58,23 @@ const qs = (params: Record<string, string | number | boolean | null | undefined>
 };
 
 export const api = {
+  // Filesystem Browser & Native OS Picker
+  fsList: (path = '', include_files = false) =>
+    request<{
+      current_path: string;
+      parent_path: string | null;
+      drives: string[];
+      shortcuts: Array<{ name: string; path: string }>;
+      entries: Array<{ name: string; path: string; is_dir: boolean; is_git_repo: boolean; size: number | null }>;
+    }>(`/api/fs/list?${qs({ path, include_files })}`),
+  fsMkdir: (parent: string, name: string) =>
+    request<{ path: string }>('/api/fs/mkdir', { method: 'POST', body: JSON.stringify({ parent, name }) }),
+  fsPickNative: (mode: 'dir' | 'file', initial_dir?: string, title?: string) =>
+    request<{ path: string | null }>('/api/fs/pick-native', {
+      method: 'POST',
+      body: JSON.stringify({ mode, initial_dir: initial_dir || null, title: title || null }),
+    }),
+
   // Repos
   recentRepos: () => request<{ default_repo: string | null; repos: RecentRepo[] }>('/api/repos/recent'),
   openRepo: (path: string) => request<RepoInfo>('/api/repos/open', { method: 'POST', body: JSON.stringify({ path }) }),

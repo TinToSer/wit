@@ -1,4 +1,5 @@
 pub mod automation;
+pub mod fs;
 pub mod git;
 pub mod plugins;
 
@@ -23,6 +24,7 @@ pub fn build_router(state: AppState) -> Router {
     let api = Router::new()
         .route("/health", get(health))
         .route("/ws", get(ws_handler))
+        .merge(fs::router())
         .merge(git::router())
         .merge(plugins::router())
         .merge(automation::router());

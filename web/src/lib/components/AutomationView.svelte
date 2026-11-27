@@ -16,8 +16,10 @@
     XCircle,
     Clock,
     Sliders,
+    FolderSearch,
   } from 'lucide-svelte';
   import { api } from '../api';
+  import FileBrowserModal from './FileBrowserModal.svelte';
   import type {
     AiAnnotation,
     AiProvider,
@@ -51,6 +53,25 @@
   // Local editable comma-separated strings when editing a rule
   let branchGlobsStr = $state('');
   let fileGlobsStr = $state('');
+
+  // Reusable file/folder picker state for Scope, Program executable, Working Dir & CLI Agent
+  let picker = $state<{
+    open: boolean;
+    mode: 'dir' | 'file';
+    title: string;
+    initialPath: string;
+    onPick: (p: string) => void;
+  }>({
+    open: false,
+    mode: 'dir',
+    title: 'Browse',
+    initialPath: '',
+    onPick: () => {},
+  });
+
+  function openPicker(mode: 'dir' | 'file', title: string, initialPath: string, onPick: (p: string) => void) {
+    picker = { open: true, mode, title, initialPath, onPick };
+  }
 
   async function loadAll() {
     try {
@@ -317,7 +338,17 @@
           </div>
           <div>
             <label for="rule-scope" class="block text-[11px] text-text-2 mb-1">Scope (blank = all watched repos)</label>
-            <input id="rule-scope" bind:value={editing.repo_path} placeholder={repo || 'All repositories'} class="w-full px-3 py-2 rounded-xl bg-surface-0 border border-border-strong text-xs font-mono" />
+            <div class="flex items-center gap-1.5">
+              <input id="rule-scope" bind:value={editing.repo_path} placeholder={repo || 'All repositories'} class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-surface-0 border border-border-strong text-xs font-mono" />
+              <button
+                type="button"
+                onclick={() => openPicker('dir', 'Select Target Repository Folder', editing?.repo_path || repo, (p) => { if (editing) editing.repo_path = p; })}
+                title="Browse repository folder"
+                class="px-2.5 py-2 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border-strong text-xs text-text-1 shrink-0"
+              >
+                <FolderSearch class="w-3.5 h-3.5 text-accent" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -402,14 +433,35 @@
               </div>
 
               {#if act.type === 'run_program'}
-                <div class="grid grid-cols-3 gap-2">
-                  <input bind:value={act.command} placeholder="Program (e.g. python, powershell, node)" class="px-2.5 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                  <div class="flex items-center gap-1">
+                    <input bind:value={act.command} placeholder="Program (e.g. python, powershell, node)" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
+                    <button
+                      type="button"
+                      onclick={() => openPicker('file', 'Select Program or Script', act.command || repo, (p) => { act.command = p; })}
+                      title="Browse executable or script"
+                      class="p-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border-strong shrink-0"
+                    >
+                      <FolderSearch class="w-3.5 h-3.5 text-accent" />
+                    </button>
+                  </div>
                   <input
                     value={act.args.join(' | ')}
                     onchange={(e) => (act.args = (e.target as HTMLInputElement).value.split('|').map((s) => s.trim()).filter(Boolean))}
                     placeholder={'Args separated by | (e.g. script.py | {{branch}} | {{commit.sha}})'}
-                    class="col-span-2 px-2.5 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono"
+                    class="md:col-span-2 px-2.5 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono"
                   />
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input bind:value={act.cwd} placeholder="Working directory (optional, defaults to repo root)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
+                  <button
+                    type="button"
+                    onclick={() => openPicker('dir', 'Select Working Directory', act.cwd || repo, (p) => { act.cwd = p; })}
+                    title="Browse working directory"
+                    class="px-2.5 py-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border-strong text-xs text-text-1 flex items-center gap-1 shrink-0"
+                  >
+                    <FolderSearch class="w-3.5 h-3.5 text-accent" /> Browse
+                  </button>
                 </div>
               {:else if act.type === 'ai_agent'}
                 <div class="grid grid-cols-3 gap-2">
@@ -422,7 +474,17 @@
                     <option value="cli_agent">Local CLI Agent</option>
                   </select>
                   {#if act.provider === 'cli_agent'}
-                    <input bind:value={act.cli_command} placeholder="CLI binary (claude, gemini, codex)" class="px-2.5 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
+                    <div class="flex items-center gap-1">
+                      <input bind:value={act.cli_command} placeholder="CLI binary (claude, gemini, codex)" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
+                      <button
+                        type="button"
+                        onclick={() => openPicker('file', 'Select CLI AI Agent Binary', act.cli_command || '', (p) => { act.cli_command = p; })}
+                        title="Browse CLI binary"
+                        class="p-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border-strong shrink-0"
+                      >
+                        <FolderSearch class="w-3.5 h-3.5 text-accent" />
+                      </button>
+                    </div>
                   {:else}
                     <input bind:value={act.model} placeholder="Model name" class="px-2.5 py-1.5 rounded-lg bg-surface-1 border border-border-strong text-xs font-mono" />
                   {/if}
@@ -658,3 +720,12 @@
     {/if}
   </div>
 </div>
+
+<FileBrowserModal
+  open={picker.open}
+  mode={picker.mode}
+  title={picker.title}
+  initialPath={picker.initialPath}
+  onClose={() => (picker.open = false)}
+  onSelect={(p) => picker.onPick(p)}
+/>

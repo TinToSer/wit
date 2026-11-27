@@ -17,8 +17,10 @@
     Folder,
     ArrowLeft,
     Boxes,
+    FolderSearch,
   } from 'lucide-svelte';
   import { api } from '../api';
+  import FileBrowserModal from './FileBrowserModal.svelte';
   import type {
     BisectState,
     BlameLine,
@@ -70,6 +72,7 @@
   let newTagMsg = $state('');
   let newWorktreeDest = $state('');
   let newWorktreeBranch = $state('');
+  let worktreeBrowserOpen = $state(false);
 
   async function loadTabData() {
     if (!repo) return;
@@ -340,8 +343,18 @@
       <div class="max-w-4xl mx-auto space-y-6">
         <div class="space-y-3">
           <h3 class="text-xs font-semibold uppercase tracking-wider text-text-2">Linked Worktrees</h3>
-          <div class="grid grid-cols-3 gap-2">
-            <input bind:value={newWorktreeDest} placeholder="Destination folder path" class="px-3 py-2 rounded-xl bg-surface-1 border border-border-strong text-xs font-mono" />
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <div class="flex items-center gap-1.5">
+              <input bind:value={newWorktreeDest} placeholder="Destination folder path" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-surface-1 border border-border-strong text-xs font-mono" />
+              <button
+                type="button"
+                onclick={() => (worktreeBrowserOpen = true)}
+                title="Browse destination folder"
+                class="px-2.5 py-2 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border-strong text-xs text-text-1 flex items-center gap-1 shrink-0"
+              >
+                <FolderSearch class="w-3.5 h-3.5 text-accent" />
+              </button>
+            </div>
             <input bind:value={newWorktreeBranch} placeholder="New branch name (optional)" class="px-3 py-2 rounded-xl bg-surface-1 border border-border-strong text-xs font-mono" />
             <button
               onclick={async () => {
@@ -356,7 +369,7 @@
                   onToast(e instanceof Error ? e.message : String(e), 'err');
                 }
               }}
-              class="px-4 py-2 rounded-xl bg-accent text-slate-950 font-semibold text-xs"
+              class="px-4 py-2 rounded-xl bg-accent text-on-accent font-semibold text-xs"
             >
               Add Worktree
             </button>
@@ -575,3 +588,12 @@
     {/if}
   </div>
 </div>
+
+<FileBrowserModal
+  open={worktreeBrowserOpen}
+  mode="dir"
+  title="Choose Worktree Destination Folder"
+  initialPath={newWorktreeDest || repo}
+  onClose={() => (worktreeBrowserOpen = false)}
+  onSelect={(p) => (newWorktreeDest = p)}
+/>

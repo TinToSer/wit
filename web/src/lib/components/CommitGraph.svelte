@@ -13,10 +13,12 @@
     Layers,
     Filter,
     Loader2,
+    FolderSearch,
   } from 'lucide-svelte';
   import { api } from '../api';
   import ComparatorHost from './ComparatorHost.svelte';
   import SplitHandle from './SplitHandle.svelte';
+  import FileBrowserModal from './FileBrowserModal.svelte';
   import type { AiAnnotation, BranchInfo, CommitDetail, CommitNode } from '../types';
 
   interface Props {
@@ -80,6 +82,7 @@
   let aiModel = $state('llama3.2');
   let aiCliCmd = $state('');
   let showAiMenu = $state(false);
+  let aiCliPickerOpen = $state(false);
 
   // Virtualized scrolling & Canvas
   let scrollEl = $state<HTMLDivElement | null>(null);
@@ -534,11 +537,21 @@
                   <option value="cli_agent">Local CLI Agent (claude/gemini/codex)</option>
                 </select>
                 {#if aiProvider === 'cli_agent'}
-                  <input
-                    bind:value={aiCliCmd}
-                    placeholder="CLI command (e.g. claude or python)"
-                    class="w-full px-2.5 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono"
-                  />
+                  <div class="flex items-center gap-1">
+                    <input
+                      bind:value={aiCliCmd}
+                      placeholder="CLI command (e.g. claude or python)"
+                      class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono"
+                    />
+                    <button
+                      type="button"
+                      onclick={() => (aiCliPickerOpen = true)}
+                      title="Browse CLI binary"
+                      class="p-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border-strong shrink-0"
+                    >
+                      <FolderSearch class="w-3.5 h-3.5 text-accent" />
+                    </button>
+                  </div>
                 {:else}
                   <input
                     bind:value={aiModel}
@@ -652,3 +665,12 @@
     {/if}
   </div>
 </div>
+
+<FileBrowserModal
+  open={aiCliPickerOpen}
+  mode="file"
+  title="Select AI CLI Agent Executable"
+  initialPath={aiCliCmd}
+  onClose={() => (aiCliPickerOpen = false)}
+  onSelect={(p) => (aiCliCmd = p)}
+/>

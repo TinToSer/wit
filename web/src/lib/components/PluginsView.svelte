@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Puzzle, RefreshCw, Plus, Globe, Cpu, Terminal, Layers, CheckCircle2 } from 'lucide-svelte';
+  import { Puzzle, RefreshCw, Plus, Globe, Cpu, Terminal, Layers, CheckCircle2, FolderSearch } from 'lucide-svelte';
   import { api } from '../api';
+  import FileBrowserModal from './FileBrowserModal.svelte';
   import type { PluginKind, PluginManifest } from '../types';
 
   interface Props {
@@ -11,6 +12,7 @@
 
   let plugins = $state<PluginManifest[]>([]);
   let showCreator = $state(false);
+  let filePickerOpen = $state(false);
 
   // New plugin scaffold state
   let newId = $state('custom.my-comparator');
@@ -174,7 +176,17 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label for="plg-cmd" class="block text-[11px] text-text-2 mb-1">Executable Command</label>
-              <input id="plg-cmd" bind:value={newEntry} placeholder="e.g. difft, python, node" class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
+              <div class="flex items-center gap-1.5">
+                <input id="plg-cmd" bind:value={newEntry} placeholder="e.g. difft, python, node" class="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
+                <button
+                  type="button"
+                  onclick={() => (filePickerOpen = true)}
+                  title="Browse executable file"
+                  class="px-2.5 py-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border-strong text-xs text-text-1 flex items-center gap-1 shrink-0"
+                >
+                  <FolderSearch class="w-3.5 h-3.5 text-accent" /> Browse
+                </button>
+              </div>
             </div>
             <div>
               <label for="plg-args" class="block text-[11px] text-text-2 mb-1">Arguments (supports <code class="font-mono">&#123;&#123;left&#125;&#125; &#123;&#123;right&#125;&#125; &#123;&#123;path&#125;&#125;</code>)</label>
@@ -183,8 +195,18 @@
           </div>
         {:else}
           <div>
-            <label for="plg-wasm" class="block text-[11px] text-text-2 mb-1">WASM filename inside plugin directory</label>
-            <input id="plg-wasm" bind:value={newEntry} placeholder="comparator.wasm" class="w-full px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
+            <label for="plg-wasm" class="block text-[11px] text-text-2 mb-1">WASM file path (<code class="font-mono">.wasm</code>)</label>
+            <div class="flex items-center gap-1.5">
+              <input id="plg-wasm" bind:value={newEntry} placeholder="comparator.wasm" class="flex-1 px-3 py-1.5 rounded-lg bg-surface-0 border border-border-strong text-xs font-mono" />
+              <button
+                type="button"
+                onclick={() => (filePickerOpen = true)}
+                title="Browse WASM module file"
+                class="px-2.5 py-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border-strong text-xs text-text-1 flex items-center gap-1 shrink-0"
+              >
+                <FolderSearch class="w-3.5 h-3.5 text-accent" /> Browse
+              </button>
+            </div>
           </div>
         {/if}
 
@@ -261,3 +283,12 @@
     </div>
   </div>
 </div>
+
+<FileBrowserModal
+  open={filePickerOpen}
+  mode="file"
+  title={newKind === 'wasm' ? 'Select WASM Comparator Module' : 'Select Comparator Executable'}
+  initialPath={newEntry}
+  onClose={() => (filePickerOpen = false)}
+  onSelect={(p) => (newEntry = p)}
+/>

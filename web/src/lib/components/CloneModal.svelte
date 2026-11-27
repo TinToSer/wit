@@ -12,8 +12,10 @@
     CheckCircle2,
     AlertCircle,
     Loader2,
+    FolderSearch,
   } from 'lucide-svelte';
   import { api } from '../api';
+  import FileBrowserModal from './FileBrowserModal.svelte';
   import type { CloneMode, CloneProgress } from '../types';
 
   interface Props {
@@ -37,8 +39,25 @@
   let recurseSubmodules = $state(false);
   let submitting = $state(false);
   let localError = $state('');
+  let browserOpen = $state(false);
 
   let cloneMode: CloneMode = $derived(isFullData ? 'full_data' : 'tree_only');
+
+  function repoNameFromUrl(rawUrl: string): string {
+    const clean = rawUrl.trim().replace(/\.git$/, '').replace(/\/$/, '');
+    return clean.split(/[/:]/).pop() || '';
+  }
+
+  function onPickedDestination(folder: string) {
+    const name = repoNameFromUrl(url);
+    const trimmed = folder.replace(/[\\/]+$/, '');
+    if (name && !trimmed.toLowerCase().endsWith(name.toLowerCase())) {
+      const sep = trimmed.includes('\\') ? '\\' : '/';
+      destination = `${trimmed}${sep}${name}`;
+    } else {
+      destination = folder;
+    }
+  }
 
   function autoSuggestDest() {
     if (!url.trim() || destination.trim()) return;
@@ -142,13 +161,22 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-text-2 mb-1.5" for="clone-dest">Destination Directory</label>
-            <input
-              id="clone-dest"
-              type="text"
-              bind:value={destination}
-              placeholder="C:\Users\DYDX\projects\repo"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-surface-0 border border-border-strong text-text-1 placeholder:text-text-3 focus:outline-none focus:border-accent font-mono text-xs transition-colors"
-            />
+            <div class="flex items-center gap-2">
+              <input
+                id="clone-dest"
+                type="text"
+                bind:value={destination}
+                placeholder="C:\Users\DYDX\projects\repo"
+                class="flex-1 px-3.5 py-2.5 rounded-xl bg-surface-0 border border-border-strong text-text-1 placeholder:text-text-3 focus:outline-none focus:border-accent font-mono text-xs transition-colors"
+              />
+              <button
+                type="button"
+                onclick={() => (browserOpen = true)}
+                class="px-3.5 py-2.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border-strong text-xs font-medium text-text-1 flex items-center gap-1.5 shrink-0 transition-colors"
+              >
+                <FolderSearch class="w-3.5 h-3.5 text-accent" /> Browse...
+              </button>
+            </div>
           </div>
         </div>
 
@@ -337,3 +365,12 @@
     </div>
   </div>
 {/if}
+
+<FileBrowserModal
+  open={browserOpen}
+  mode="dir"
+  title="Choose Clone Destination Folder"
+  initialPath={destination}
+  onClose={() => (browserOpen = false)}
+  onSelect={onPickedDestination}
+/>

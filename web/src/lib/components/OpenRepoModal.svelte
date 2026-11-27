@@ -1,8 +1,9 @@
 <script lang="ts">
   import { fade, scale } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
-  import { X, FolderOpen, FolderPlus, Clock } from 'lucide-svelte';
+  import { X, FolderOpen, FolderPlus, Clock, FolderSearch } from 'lucide-svelte';
   import { api } from '../api';
+  import FileBrowserModal from './FileBrowserModal.svelte';
   import type { RecentRepo } from '../types';
 
   interface Props {
@@ -20,6 +21,7 @@
   let defaultBranch = $state('main');
   let busy = $state(false);
   let error = $state('');
+  let browserOpen = $state(false);
 
   $effect(() => {
     if (open) {
@@ -101,13 +103,22 @@
         <div class="space-y-3">
           <div>
             <label for="open-repo-path" class="block text-xs font-medium text-text-2 mb-1">Local Directory Path</label>
-            <input
-              id="open-repo-path"
-              bind:value={pathInput}
-              onkeydown={(e) => e.key === 'Enter' && submit()}
-              placeholder="C:\Users\DYDX\my-project"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-surface-0 border border-border-strong text-xs font-mono text-text-1 focus:outline-none focus:border-accent"
-            />
+            <div class="flex items-center gap-2">
+              <input
+                id="open-repo-path"
+                bind:value={pathInput}
+                onkeydown={(e) => e.key === 'Enter' && submit()}
+                placeholder="C:\Users\DYDX\my-project"
+                class="flex-1 px-3.5 py-2.5 rounded-xl bg-surface-0 border border-border-strong text-xs font-mono text-text-1 focus:outline-none focus:border-accent"
+              />
+              <button
+                type="button"
+                onclick={() => (browserOpen = true)}
+                class="px-3.5 py-2.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border-strong text-xs font-medium text-text-1 flex items-center gap-1.5 shrink-0 transition-colors"
+              >
+                <FolderSearch class="w-3.5 h-3.5 text-accent" /> Browse...
+              </button>
+            </div>
           </div>
 
           {#if mode === 'init'}
@@ -167,3 +178,12 @@
     </div>
   </div>
 {/if}
+
+<FileBrowserModal
+  open={browserOpen}
+  mode="dir"
+  title={mode === 'open' ? 'Select Git Repository Folder' : 'Select Folder to Initialize Repository'}
+  initialPath={pathInput || currentRepo}
+  onClose={() => (browserOpen = false)}
+  onSelect={(p) => (pathInput = p)}
+/>
