@@ -246,7 +246,17 @@
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         paletteOpen = !paletteOpen;
+        return;
       }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      if (e.key === '1') activeTab = 'graph';
+      else if (e.key === '2') activeTab = 'changes';
+      else if (e.key === '3') activeTab = 'tools';
+      else if (e.key === '4') activeTab = 'plugins';
+      else if (e.key === '5') activeTab = 'automation';
     };
     window.addEventListener('keydown', onKey);
 
@@ -262,11 +272,21 @@
   <header class="h-12 shrink-0 flex items-center justify-between gap-3 px-3 border-b border-border-subtle bg-surface-1/95 wit-glass z-20">
     <!-- Left: Brand + Repo Switcher + Clone -->
     <div class="flex items-center gap-2 min-w-0">
-      <div class="flex items-center gap-2 pr-2 border-r border-border-subtle">
-        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-accent to-accent-2 flex items-center justify-center shadow-md shadow-accent/20">
-          <GitBranch class="w-4 h-4 text-slate-950" />
-        </div>
-        <span class="font-bold tracking-tight text-sm text-text-1">wit</span>
+      <div class="flex items-center gap-2 pr-2.5 border-r border-border-subtle">
+        <svg viewBox="0 0 32 32" class="w-7 h-7 shrink-0 drop-shadow-sm" aria-hidden="true">
+          <defs>
+            <linearGradient id="wit-b1" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0f172a" />
+              <stop offset="100%" stop-color="#070b14" />
+            </linearGradient>
+          </defs>
+          <rect x="1" y="1" width="30" height="30" rx="8" fill="url(#wit-b1)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.2" />
+          <path d="M10 11v4c0 4 6 3 6 8m6-12v4c0 4-6 3-6 8" stroke="#38bdf8" stroke-width="2.1" fill="none" stroke-linecap="round" />
+          <circle cx="10" cy="10" r="2.6" fill="#070b14" stroke="#38bdf8" stroke-width="1.7" />
+          <circle cx="22" cy="10" r="2.6" fill="#070b14" stroke="#a78bfa" stroke-width="1.7" />
+          <circle cx="16" cy="23" r="2.8" fill="#34d399" />
+        </svg>
+        <span class="font-extrabold tracking-tight text-sm text-text-1">wit</span>
       </div>
 
       <!-- Repo selector -->
@@ -303,7 +323,7 @@
 
       {#if repoInfo}
         <div class="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface-0 border border-border-subtle text-xs font-mono">
-          <GitBranch class="w-3.5 h-3.5 text-emerald-400" />
+          <GitBranch class="w-3.5 h-3.5 text-ok" />
           <span class="text-text-1 font-semibold">{repoInfo.head_branch ?? repoInfo.head_sha?.slice(0, 7) ?? 'unborn'}</span>
           {#if repoInfo.is_partial_clone}
             <span
@@ -339,7 +359,7 @@
             <ArrowDownToLine class="w-3.5 h-3.5" />
             <span class="hidden sm:inline">Pull</span>
             {#if (repoInfo?.behind ?? 0) > 0}
-              <span class="px-1 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px]">{repoInfo?.behind}</span>
+              <span class="px-1 rounded bg-amber-500/20 text-warn font-mono tabular-nums text-[10px]">{repoInfo?.behind}</span>
             {/if}
           </button>
           <button
@@ -351,7 +371,7 @@
             <ArrowUpFromLine class="w-3.5 h-3.5" />
             <span class="hidden sm:inline">Push</span>
             {#if (repoInfo?.ahead ?? 0) > 0}
-              <span class="px-1 rounded bg-accent/20 text-accent font-mono text-[10px]">{repoInfo?.ahead}</span>
+              <span class="px-1 rounded bg-accent/20 text-accent font-mono tabular-nums text-[10px]">{repoInfo?.ahead}</span>
             {/if}
           </button>
         </div>
@@ -362,10 +382,10 @@
         onclick={toggleAutomationMaster}
         title="Toggle background Automation Mode"
         class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all {autoConfig.enabled
-          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+          ? 'bg-emerald-500/15 border-emerald-500/40 text-ok'
           : 'bg-surface-2 border-border-subtle text-text-2 hover:text-text-1'}"
       >
-        <span class="w-2 h-2 rounded-full {autoConfig.enabled ? 'bg-emerald-400 wit-pulse-dot' : 'bg-text-3'}"></span>
+        <span class="w-2 h-2 rounded-full {autoConfig.enabled ? 'bg-ok wit-pulse-dot' : 'bg-text-3'}"></span>
         <span class="hidden md:inline">Auto</span>
       </button>
 
@@ -394,7 +414,7 @@
 
   <!-- Repo Special State Alert (Merge / Rebase / Bisect in progress) -->
   {#if repoInfo && repoInfo.state !== 'clean'}
-    <div class="px-4 py-1.5 bg-amber-500/15 border-b border-amber-500/30 flex items-center justify-between text-xs text-amber-300">
+    <div class="px-4 py-1.5 bg-amber-500/12 border-b border-amber-500/30 flex items-center justify-between text-xs text-warn">
       <div class="flex items-center gap-2 font-medium">
         <AlertTriangle class="w-4 h-4" />
         <span>Repository state: <strong class="uppercase">{repoInfo.state.replace('_', ' ')}</strong> in progress</span>
@@ -406,7 +426,7 @@
               await api.mergeAbort(currentRepo);
               refreshRepo();
             }}
-            class="px-2.5 py-0.5 rounded bg-red-500/20 text-red-300 hover:bg-red-500/30"
+            class="px-2.5 py-0.5 rounded bg-red-500/15 text-err hover:bg-red-500/25 font-medium"
           >
             Abort Merge
           </button>
@@ -416,7 +436,7 @@
               await api.rebaseAction(currentRepo, 'continue');
               refreshRepo();
             }}
-            class="px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300"
+            class="px-2.5 py-0.5 rounded bg-emerald-500/15 text-ok hover:bg-emerald-500/25 font-medium"
           >
             Continue Rebase
           </button>
@@ -425,7 +445,7 @@
               await api.rebaseAction(currentRepo, 'abort');
               refreshRepo();
             }}
-            class="px-2.5 py-0.5 rounded bg-red-500/20 text-red-300"
+            class="px-2.5 py-0.5 rounded bg-red-500/15 text-err hover:bg-red-500/25 font-medium"
           >
             Abort Rebase
           </button>
@@ -439,17 +459,17 @@
     <!-- Left Navigation Rail -->
     <nav class="w-14 shrink-0 border-r border-border-subtle bg-surface-1 flex flex-col items-center py-3 gap-2">
       {#each [
-        { id: 'graph' as ActiveTab, title: 'History & Graph', Icon: GitCommitHorizontal, badge: 0 },
-        { id: 'changes' as ActiveTab, title: 'Changes & Staging', Icon: FileDiff, badge: dirtyCount },
-        { id: 'tools' as ActiveTab, title: 'Branches, Reflog, Tree & Bisect', Icon: Wrench, badge: 0 },
-        { id: 'plugins' as ActiveTab, title: 'Comparator Plugins', Icon: Puzzle, badge: 0 },
-        { id: 'automation' as ActiveTab, title: 'Automation & AI Workflows', Icon: Zap, badge: 0 },
+        { id: 'graph' as ActiveTab, title: 'History & Graph (1)', Icon: GitCommitHorizontal, badge: 0 },
+        { id: 'changes' as ActiveTab, title: 'Changes & Staging (2)', Icon: FileDiff, badge: dirtyCount },
+        { id: 'tools' as ActiveTab, title: 'Branches, Reflog, Tree & Bisect (3)', Icon: Wrench, badge: 0 },
+        { id: 'plugins' as ActiveTab, title: 'Comparator Plugins (4)', Icon: Puzzle, badge: 0 },
+        { id: 'automation' as ActiveTab, title: 'Automation & AI Workflows (5)', Icon: Zap, badge: 0 },
       ] as nav}
         <button
           onclick={() => (activeTab = nav.id)}
           title={nav.title}
           class="relative w-10 h-10 rounded-xl flex items-center justify-center transition-all {activeTab === nav.id
-            ? 'bg-accent/15 text-accent shadow-inner'
+            ? 'bg-accent/14 text-accent shadow-xs ring-1 ring-accent/25'
             : 'text-text-2 hover:text-text-1 hover:bg-surface-2'}"
         >
           {#if activeTab === nav.id}
@@ -457,7 +477,7 @@
           {/if}
           <nav.Icon class="w-5 h-5" />
           {#if nav.badge > 0}
-            <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-slate-950 text-[10px] font-bold flex items-center justify-center">
+            <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-on-accent text-[10px] font-bold tabular-nums flex items-center justify-center shadow-xs">
               {nav.badge}
             </span>
           {/if}
@@ -467,9 +487,11 @@
 
     <!-- Active Content Area -->
     <main class="flex-1 overflow-hidden relative">
+      {#key activeTab}
+        <div in:fade={{ duration: 110 }} class="h-full w-full">
       {#if !currentRepo && (activeTab === 'graph' || activeTab === 'changes' || activeTab === 'tools')}
         <div class="h-full flex flex-col items-center justify-center gap-4 text-center p-6">
-          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent/20 to-accent-2/20 border border-accent/30 flex items-center justify-center">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent/20 to-accent-2/20 border border-accent/30 flex items-center justify-center wit-card">
             <GitBranch class="w-8 h-8 text-accent" />
           </div>
           <div class="space-y-1">
@@ -481,13 +503,13 @@
           <div class="flex gap-2.5">
             <button
               onclick={() => (cloneOpen = true)}
-              class="px-4 py-2 rounded-xl bg-accent text-slate-950 font-semibold text-xs flex items-center gap-1.5"
+              class="px-4 py-2 rounded-xl bg-accent text-on-accent font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-accent/20 hover:brightness-110 transition-all"
             >
               <GitFork class="w-4 h-4" /> Clone Repository
             </button>
             <button
               onclick={promptOpenLocal}
-              class="px-4 py-2 rounded-xl bg-surface-1 border border-border-strong text-text-1 text-xs font-medium flex items-center gap-1.5 hover:bg-surface-2"
+              class="px-4 py-2 rounded-xl bg-surface-1 border border-border-strong text-text-1 text-xs font-medium flex items-center gap-1.5 hover:bg-surface-2 wit-card transition-all"
             >
               <FolderOpen class="w-4 h-4" /> Open Local Repo
             </button>
@@ -530,11 +552,13 @@
           onToast={pushToast}
         />
       {/if}
+        </div>
+      {/key}
     </main>
   </div>
 
   <!-- Minimal Resource Footprint Status Bar -->
-  <footer class="h-7 shrink-0 px-3 border-t border-border-subtle bg-surface-1 flex items-center justify-between text-[11px] text-text-2 font-mono">
+  <footer class="h-7 shrink-0 px-3 border-t border-border-subtle bg-surface-1 flex items-center justify-between text-[11px] text-text-2 font-mono tabular-nums">
     <div class="flex items-center gap-3 truncate">
       <span class="truncate">{currentRepo || 'No repository loaded'}</span>
       {#if repoInfo?.remotes[0]}
@@ -542,7 +566,7 @@
       {/if}
     </div>
     <div class="flex items-center gap-3 shrink-0">
-      <span class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400" title="Backend process resident memory (RSS)">
+      <span class="flex items-center gap-1 text-ok" title="Backend process resident memory (RSS)">
         <MemoryStick class="w-3 h-3" /> {stats.rss_mb.toFixed(1)} MB
       </span>
       <span class="flex items-center gap-1 text-accent" title="Backend process CPU usage">
@@ -582,18 +606,19 @@
 
 <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => (paletteOpen = false)} />
 
-<!-- Animated Toasts -->
+<!-- Dual-Theme Crisp Animated Toasts -->
 <div class="fixed bottom-9 right-4 z-50 flex flex-col gap-2 pointer-events-none">
   {#each toasts as t (t.id)}
     <div
       transition:fly={{ x: 24, duration: 180 }}
-      class="pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl wit-glass {t.tone === 'err'
-        ? 'bg-red-950/90 border-red-500/40 text-red-200'
+      class="pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl wit-glass flex items-center gap-2 {t.tone === 'err'
+        ? 'bg-red-50/95 dark:bg-red-950/90 border-red-300 dark:border-red-500/40 text-red-800 dark:text-red-200'
         : t.tone === 'ok'
-          ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
+          ? 'bg-emerald-50/95 dark:bg-emerald-950/90 border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-200'
           : 'bg-surface-1/95 border-border-strong text-text-1'}"
     >
-      {t.msg}
+      <span class="w-2 h-2 rounded-full shrink-0 {t.tone === 'err' ? 'bg-err' : t.tone === 'ok' ? 'bg-ok' : 'bg-accent'}"></span>
+      <span>{t.msg}</span>
     </div>
   {/each}
 </div>

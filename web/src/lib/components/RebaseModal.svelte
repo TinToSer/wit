@@ -107,7 +107,7 @@
         <button
           onclick={execute}
           disabled={running}
-          class="px-4 py-1.5 rounded-xl bg-accent text-slate-950 font-semibold text-xs flex items-center gap-1.5"
+          class="px-4 py-1.5 rounded-xl bg-accent text-on-accent font-semibold text-xs flex items-center gap-1.5"
         >
           <Play class="w-3.5 h-3.5" /> {running ? 'Rebasing...' : 'Execute Rebase'}
         </button>

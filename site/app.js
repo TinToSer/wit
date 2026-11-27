@@ -1,3 +1,27 @@
+// 0. Dark / Light Theme Toggle (persisted)
+(() => {
+  const btn = document.getElementById('theme-toggle');
+  const apply = (theme) => {
+    if (theme === 'light') {
+      document.documentElement.dataset.theme = 'light';
+      if (btn) btn.textContent = '☾';
+    } else {
+      delete document.documentElement.dataset.theme;
+      if (btn) btn.textContent = '☀';
+    }
+  };
+  try {
+    apply(localStorage.getItem('wit.site.theme') || 'dark');
+  } catch {
+    apply('dark');
+  }
+  btn?.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    apply(next);
+    try { localStorage.setItem('wit.site.theme', next); } catch {}
+  });
+})();
+
 // 1. Live GitHub Star Count
 fetch('https://api.github.com/repos/TinToSer/wit')
   .then((r) => (r.ok ? r.json() : null))

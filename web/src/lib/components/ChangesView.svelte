@@ -328,7 +328,7 @@
       <button
         onclick={doCommit}
         disabled={committing || (!amend && (status?.staged.length ?? 0) === 0)}
-        class="w-full py-2 rounded-xl bg-accent text-slate-950 font-semibold text-xs hover:brightness-110 disabled:opacity-40 transition-all flex items-center justify-center gap-1.5"
+        class="w-full py-2 rounded-xl bg-accent text-on-accent font-semibold text-xs hover:brightness-110 disabled:opacity-40 transition-all flex items-center justify-center gap-1.5 shadow-sm shadow-accent/20"
       >
         {#if committing}
           <Loader2 class="w-3.5 h-3.5 animate-spin" /> Committing...

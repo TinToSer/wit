@@ -159,7 +159,7 @@
           type="button"
           onclick={submit}
           disabled={busy}
-          class="px-4 py-1.5 rounded-xl bg-accent text-slate-950 font-semibold text-xs hover:brightness-110 disabled:opacity-50"
+          class="px-4 py-1.5 rounded-xl bg-accent text-on-accent font-semibold text-xs hover:brightness-110 disabled:opacity-50"
         >
           {busy ? 'Working...' : mode === 'open' ? 'Open Repository' : 'Initialize Repository'}
         </button>

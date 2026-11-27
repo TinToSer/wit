@@ -159,7 +159,7 @@
             <span
               class="text-[11px] px-2 py-0.5 rounded-full font-medium {isFullData
                 ? 'bg-accent-2/15 text-accent-2'
-                : 'bg-emerald-500/15 text-emerald-400'}"
+                : 'bg-emerald-500/15 text-ok'}"
             >
               {isFullData ? 'Full Offline Copy' : 'Ultra-Fast · Minimal Disk/RAM'}
             </span>
@@ -323,7 +323,7 @@
           type="button"
           onclick={submitClone}
           disabled={submitting}
-          class="px-5 py-2 rounded-xl text-xs font-semibold bg-accent text-slate-950 hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition-all flex items-center gap-2 shadow-lg shadow-accent/20"
+          class="px-5 py-2 rounded-xl text-xs font-semibold bg-accent text-on-accent hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition-all flex items-center gap-2 shadow-lg shadow-accent/20"
         >
           {#if submitting}
             <Loader2 class="w-3.5 h-3.5 animate-spin" />

@@ -584,7 +584,7 @@
               <button
                 onclick={() => (imageMode = m.id)}
                 class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors {imageMode === m.id
-                  ? 'bg-accent text-slate-950'
+                  ? 'bg-accent text-on-accent'
                   : 'text-text-2 hover:text-text-1'}"
               >
                 {m.label}
@@ -647,7 +647,7 @@
                 style="left: {swipePct}%"
               >
                 <div
-                  class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-accent text-slate-950 shadow-lg flex items-center justify-center transition-transform {swipeDragging
+                  class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-accent text-on-accent shadow-lg flex items-center justify-center transition-transform {swipeDragging
                     ? 'scale-110'
                     : ''}"
                 >

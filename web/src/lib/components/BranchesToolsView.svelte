@@ -172,13 +172,13 @@
                 onToast(e instanceof Error ? e.message : String(e), 'err');
               }
             }}
-            class="px-4 py-2 rounded-xl bg-accent text-slate-950 font-semibold text-xs flex items-center gap-1.5"
+            class="px-4 py-2 rounded-xl bg-accent text-on-accent font-semibold text-xs flex items-center gap-1.5 hover:brightness-110 transition-all"
           >
             <Plus class="w-3.5 h-3.5" /> Create Branch
           </button>
         </div>
 
-        <div class="rounded-2xl border border-border-subtle bg-surface-1 divide-y divide-border-subtle overflow-hidden">
+        <div class="rounded-2xl border border-border-subtle bg-surface-1 wit-card divide-y divide-border-subtle overflow-hidden">
           {#each branches as b}
             <div class="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-2/60 transition-colors">
               <div class="min-w-0">
@@ -187,7 +187,7 @@
                     {b.name}
                   </span>
                   {#if b.is_head}
-                    <span class="px-1.5 py-0.5 rounded bg-accent text-slate-950 text-[10px] font-bold">HEAD</span>
+                    <span class="px-1.5 py-0.5 rounded bg-accent text-on-accent text-[10px] font-bold">HEAD</span>
                   {/if}
                   {#if b.is_remote}
                     <span class="px-1.5 py-0.5 rounded bg-accent-2/15 text-accent-2 text-[10px]">remote</span>
@@ -272,16 +272,16 @@
                 onToast(e instanceof Error ? e.message : String(e), 'err');
               }
             }}
-            class="px-4 py-2 rounded-xl bg-accent text-slate-950 font-semibold text-xs"
+            class="px-4 py-2 rounded-xl bg-accent text-on-accent font-semibold text-xs"
           >
             Create Tag on HEAD
           </button>
         </div>
-        <div class="rounded-2xl border border-border-subtle bg-surface-1 divide-y divide-border-subtle">
+        <div class="rounded-2xl border border-border-subtle bg-surface-1 wit-card divide-y divide-border-subtle">
           {#each tags as t}
             <div class="flex items-center justify-between px-4 py-3">
               <div>
-                <span class="font-mono text-xs font-semibold text-amber-300">{t.name}</span>
+                <span class="font-mono text-xs font-semibold text-warn">{t.name}</span>
                 <span class="ml-2 font-mono text-[11px] text-text-3">{t.target_sha.slice(0, 7)}</span>
                 {#if t.message}<p class="text-[11px] text-text-2 mt-0.5">{t.message}</p>{/if}
               </div>
@@ -292,7 +292,7 @@
                   loadTabData();
                   onRepoMutated();
                 }}
-                class="p-1.5 rounded-lg text-red-400 hover:bg-red-500/15"
+                class="p-1.5 rounded-lg text-err hover:bg-red-500/15"
               >
                 <Trash2 class="w-3.5 h-3.5" />
               </button>
@@ -502,12 +502,12 @@
               placeholder="Search code lines and commit messages..."
               class="flex-1 px-3.5 py-2 rounded-xl bg-surface-1 border border-border-strong text-xs text-text-1"
             />
-            <button onclick={runSearch} class="px-4 py-2 rounded-xl bg-accent text-slate-950 font-semibold text-xs">
+            <button onclick={runSearch} class="px-4 py-2 rounded-xl bg-accent text-on-accent font-semibold text-xs">
               Search
             </button>
           </div>
           {#if searchHits.length > 0}
-            <div class="rounded-2xl border border-border-subtle bg-surface-1 divide-y divide-border-subtle max-h-80 overflow-y-auto">
+            <div class="rounded-2xl border border-border-subtle bg-surface-1 wit-card divide-y divide-border-subtle max-h-80 overflow-y-auto">
               {#each searchHits as hit}
                 <div class="px-4 py-2 text-xs flex items-center gap-3">
                   <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {hit.kind === 'code' ? 'bg-accent/15 text-accent' : 'bg-accent-2/15 text-accent-2'}">
@@ -524,13 +524,13 @@
         </div>
 
         <!-- Git Bisect Wizard -->
-        <div class="rounded-2xl border border-border-subtle bg-surface-1 p-5 space-y-3">
+        <div class="rounded-2xl border border-border-subtle bg-surface-1 wit-card p-5 space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="text-xs font-semibold uppercase tracking-wider text-text-1 flex items-center gap-2">
-              <Bug class="w-4 h-4 text-amber-400" /> Git Bisect Binary Search
+              <Bug class="w-4 h-4 text-warn" /> Git Bisect Binary Search
             </h3>
             {#if bisect?.active}
-              <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-semibold">
+              <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-warn text-[11px] font-semibold">
                 Active @ {bisect.current_sha?.slice(0, 7)}
               </span>
             {/if}
@@ -538,7 +538,7 @@
 
           {#if bisect?.active}
             <div class="flex items-center gap-2">
-              {#each [['good', 'Mark Good', 'bg-emerald-500/20 text-emerald-300'], ['bad', 'Mark Bad', 'bg-red-500/20 text-red-300'], ['skip', 'Skip', 'bg-surface-2 text-text-1'], ['reset', 'Finish / Reset', 'bg-amber-500/20 text-amber-300']] as [v, lbl, cls]}
+              {#each [['good', 'Mark Good', 'bg-emerald-500/15 text-ok'], ['bad', 'Mark Bad', 'bg-red-500/15 text-err'], ['skip', 'Skip', 'bg-surface-2 text-text-1'], ['reset', 'Finish / Reset', 'bg-amber-500/15 text-warn']] as [v, lbl, cls]}
                 <button
                   onclick={async () => {
                     await api.bisectMark(repo, v as 'good' | 'bad' | 'skip' | 'reset');

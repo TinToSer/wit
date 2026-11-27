@@ -113,7 +113,7 @@
         </button>
         <button
           onclick={() => (showCreator = !showCreator)}
-          class="px-4 py-2 rounded-xl bg-accent text-slate-950 font-semibold text-xs flex items-center gap-1.5 hover:brightness-110"
+          class="px-4 py-2 rounded-xl bg-accent text-on-accent font-semibold text-xs flex items-center gap-1.5 hover:brightness-110 transition-all shadow-sm shadow-accent/20"
         >
           <Plus class="w-3.5 h-3.5" /> New Comparator Plugin
         </button>
@@ -190,7 +190,7 @@
 
         <div class="flex justify-end gap-2">
           <button onclick={() => (showCreator = false)} class="px-3.5 py-1.5 rounded-lg text-xs text-text-2 hover:bg-surface-2">Cancel</button>
-          <button onclick={createCustom} class="px-4 py-1.5 rounded-lg bg-accent text-slate-950 font-semibold text-xs flex items-center gap-1.5">
+          <button onclick={createCustom} class="px-4 py-1.5 rounded-lg bg-accent text-on-accent font-semibold text-xs flex items-center gap-1.5">
             <CheckCircle2 class="w-3.5 h-3.5" /> Save & Activate Plugin
           </button>
         </div>
@@ -200,16 +200,16 @@
     <!-- Plugin Cards Grid -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       {#each plugins as p}
-        <div class="rounded-2xl border border-border-subtle bg-surface-1 p-4 flex flex-col justify-between gap-3 hover:border-border-strong transition-all">
+        <div class="rounded-2xl border border-border-subtle bg-surface-1 wit-card p-4 flex flex-col justify-between gap-3 hover:border-accent/40 transition-all">
           <div class="space-y-2">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-2.5">
                 <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 {p.kind === 'web'
                   ? 'bg-accent-2/15 text-accent-2'
                   : p.kind === 'wasm'
-                    ? 'bg-amber-500/15 text-amber-400'
+                    ? 'bg-amber-500/15 text-warn'
                     : p.kind === 'cli'
-                      ? 'bg-emerald-500/15 text-emerald-400'
+                      ? 'bg-emerald-500/15 text-ok'
                       : 'bg-accent/15 text-accent'}">
                   {#if p.kind === 'web'}
                     <Globe class="w-4 h-4" />

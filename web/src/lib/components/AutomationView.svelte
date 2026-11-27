@@ -203,12 +203,12 @@
 <div class="h-full overflow-y-auto bg-surface-0 p-6">
   <div class="max-w-6xl mx-auto space-y-6">
     <!-- Master Automation Mode Banner -->
-    <div class="rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4 transition-all {config.enabled
-      ? 'bg-emerald-500/8 border-emerald-500/35 shadow-lg shadow-emerald-500/5'
+    <div class="rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4 wit-card transition-all {config.enabled
+      ? 'bg-emerald-500/10 border-emerald-500/35 shadow-lg shadow-emerald-500/10'
       : 'bg-surface-1 border-border-strong'}">
       <div class="flex items-center gap-3.5">
         <div class="w-11 h-11 rounded-2xl flex items-center justify-center {config.enabled
-          ? 'bg-emerald-500/20 text-emerald-400'
+          ? 'bg-emerald-500/20 text-ok'
           : 'bg-surface-2 text-text-3'}">
           <Zap class="w-5 h-5" />
         </div>
@@ -216,7 +216,7 @@
           <div class="flex items-center gap-2">
             <h2 class="text-sm font-bold text-text-1">Automation & AI Workflow Engine</h2>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase {config.enabled
-              ? 'bg-emerald-500/20 text-emerald-400'
+              ? 'bg-emerald-500/20 text-ok'
               : 'bg-surface-2 text-text-3'}">
               {config.enabled ? 'Live Daemon Active' : 'Standby'}
             </span>
@@ -236,7 +236,7 @@
             min="10"
             value={config.fetch_interval_secs}
             onchange={(e) => saveCfg({ fetch_interval_secs: Number((e.target as HTMLInputElement).value) || 60 })}
-            class="w-16 px-2 py-1 rounded-lg bg-surface-0 border border-border-strong font-mono text-xs text-text-1 text-center"
+            class="w-16 px-2 py-1 rounded-lg bg-surface-0 border border-border-strong font-mono tabular-nums text-xs text-text-1 text-center"
           />
           <span>sec</span>
         </div>
@@ -245,10 +245,10 @@
         <button
           onclick={() => saveCfg({ enabled: !config.enabled })}
           class="flex items-center gap-2.5 px-4 py-2 rounded-xl font-semibold text-xs transition-all {config.enabled
-            ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/25'
+            ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950 shadow-lg shadow-emerald-500/25'
             : 'bg-surface-2 text-text-1 border border-border-strong hover:bg-surface-3'}"
         >
-          <span class="w-2 h-2 rounded-full {config.enabled ? 'bg-slate-950 wit-pulse-dot' : 'bg-text-3'}"></span>
+          <span class="w-2 h-2 rounded-full {config.enabled ? 'bg-white dark:bg-slate-950 wit-pulse-dot' : 'bg-text-3'}"></span>
           <span>{config.enabled ? 'Automation Mode: ON' : 'Enable Automation Mode'}</span>
         </button>
       </div>
@@ -281,7 +281,7 @@
         />
         <button
           onclick={() => startNewRule()}
-          class="px-4 py-2 rounded-xl bg-accent text-slate-950 font-semibold text-xs flex items-center gap-1.5 hover:brightness-110"
+          class="px-4 py-2 rounded-xl bg-accent text-on-accent font-semibold text-xs flex items-center gap-1.5 hover:brightness-110 shadow-sm shadow-accent/20"
         >
           <Plus class="w-3.5 h-3.5" /> New Workflow Rule
         </button>
@@ -290,12 +290,12 @@
 
     <!-- Rule Builder Drawer -->
     {#if editing}
-      <div class="rounded-2xl border border-accent/40 bg-surface-1 p-5 space-y-5 shadow-2xl">
+      <div class="rounded-2xl border border-accent/40 bg-surface-1 wit-card p-5 space-y-5 shadow-2xl">
         <div class="flex items-center justify-between border-b border-border-subtle pb-3">
           <h3 class="text-sm font-semibold text-text-1">{editing.id ? 'Edit Workflow Rule' : 'Create Workflow Rule'}</h3>
           <div class="flex gap-2">
             <button onclick={() => (editing = null)} class="px-3 py-1.5 rounded-lg text-xs text-text-2 hover:bg-surface-2">Cancel</button>
-            <button onclick={saveEditing} class="px-4 py-1.5 rounded-lg bg-accent text-slate-950 font-semibold text-xs">Save Workflow</button>
+            <button onclick={saveEditing} class="px-4 py-1.5 rounded-lg bg-accent text-on-accent font-semibold text-xs">Save Workflow</button>
           </div>
         </div>
 
@@ -515,13 +515,13 @@
               {/if}
               <div class="flex flex-wrap gap-1.5 pt-1">
                 {#each rule.conditions.branch_globs as bg}
-                  <span class="px-1.5 py-0.5 rounded bg-surface-2 font-mono text-[10px] text-emerald-400">branch:{bg}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-surface-2 font-mono text-[10px] text-ok">branch:{bg}</span>
                 {/each}
                 {#each rule.conditions.file_globs as fg}
                   <span class="px-1.5 py-0.5 rounded bg-surface-2 font-mono text-[10px] text-accent">file:{fg}</span>
                 {/each}
                 {#if rule.conditions.diff_pattern_regex}
-                  <span class="px-1.5 py-0.5 rounded bg-surface-2 font-mono text-[10px] text-amber-300">diff:/{rule.conditions.diff_pattern_regex}/</span>
+                  <span class="px-1.5 py-0.5 rounded bg-surface-2 font-mono text-[10px] text-warn">diff:/{rule.conditions.diff_pattern_regex}/</span>
                 {/if}
               </div>
             </div>
@@ -532,11 +532,11 @@
                 class="px-2.5 py-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 text-xs text-text-1 flex items-center gap-1"
                 title="Dry-run test against HEAD or specified SHA"
               >
-                <FlaskConical class="w-3.5 h-3.5 text-amber-400" /> Dry-Run
+                <FlaskConical class="w-3.5 h-3.5 text-warn" /> Dry-Run
               </button>
               <button
                 onclick={() => runOrTest(rule.id, false, true)}
-                class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 text-xs font-medium flex items-center gap-1"
+                class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-ok hover:bg-emerald-500/25 text-xs font-medium flex items-center gap-1"
                 title="Execute rule now"
               >
                 <Play class="w-3.5 h-3.5" /> Run Now
@@ -553,7 +553,7 @@
                   onToast(`Deleted "${rule.name}"`, 'info');
                   loadAll();
                 }}
-                class="p-1.5 rounded-lg text-red-400 hover:bg-red-500/15"
+                class="p-1.5 rounded-lg text-err hover:bg-red-500/15"
               >
                 <Trash2 class="w-3.5 h-3.5" />
               </button>
@@ -596,16 +596,16 @@
             <summary class="cursor-pointer flex items-center justify-between gap-3 text-xs">
               <div class="flex items-center gap-2.5">
                 {#if run.status === 'success'}
-                  <CheckCircle2 class="w-4 h-4 text-emerald-400" />
+                  <CheckCircle2 class="w-4 h-4 text-ok" />
                 {:else if run.status === 'failed'}
-                  <XCircle class="w-4 h-4 text-red-400" />
+                  <XCircle class="w-4 h-4 text-err" />
                 {:else}
                   <Clock class="w-4 h-4 text-accent" />
                 {/if}
                 <span class="font-semibold text-text-1">{run.rule_name}</span>
                 <span class="font-mono text-[11px] text-text-3">{run.branch} · {run.commit_sha?.slice(0, 7) ?? 'worktree'}</span>
               </div>
-              <div class="flex items-center gap-3 text-[11px] text-text-3 font-mono">
+              <div class="flex items-center gap-3 text-[11px] text-text-3 font-mono tabular-nums">
                 <span>{run.duration_ms} ms</span>
                 <span>{new Date(run.started_at * 1000).toLocaleTimeString()}</span>
               </div>
@@ -615,10 +615,10 @@
                 <div class="rounded-xl bg-surface-0 border border-border-subtle p-3 font-mono text-[11px] space-y-1">
                   <div class="flex justify-between">
                     <span class="text-accent">[{l.action_type}] {l.command_preview}</span>
-                    <span class={l.status === 'success' ? 'text-emerald-400' : 'text-red-400'}>{l.status} ({l.duration_ms}ms)</span>
+                    <span class={l.status === 'success' ? 'text-ok' : 'text-err'}>{l.status} ({l.duration_ms}ms)</span>
                   </div>
                   {#if l.stdout}<pre class="text-text-1 whitespace-pre-wrap m-0 pt-1">{l.stdout}</pre>{/if}
-                  {#if l.stderr}<pre class="text-red-400 whitespace-pre-wrap m-0 pt-1">{l.stderr}</pre>{/if}
+                  {#if l.stderr}<pre class="text-err whitespace-pre-wrap m-0 pt-1">{l.stderr}</pre>{/if}
                 </div>
               {/each}
             </div>

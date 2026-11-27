@@ -33,9 +33,13 @@
 
   const ROW_H = 38;
   const LANE_W = 16;
-  const COLORS = [
+  const DARK_COLORS = [
     '#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#fb7185',
-    '#2dd4bf', '#60a5fa', '#c084fc', '#4ade80', '#facc15', '#f97316',
+    '#2dd4bf', '#60a5fa', '#c084fc', '#4ade80', '#facc15', '#fb923c',
+  ];
+  const LIGHT_COLORS = [
+    '#0284c7', '#7c3aed', '#059669', '#d97706', '#db2777', '#e11d48',
+    '#0d9488', '#2563eb', '#9333ea', '#16a34a', '#ca8a04', '#ea580c',
   ];
 
   // Persisted resizable split panel widths
@@ -159,8 +163,10 @@
     const ctx = canvasEl.getContext('2d');
     if (!ctx) return;
 
+    const isDark = document.documentElement.classList.contains('dark');
+    const palette = isDark ? DARK_COLORS : LIGHT_COLORS;
     const surfaceBg =
-      getComputedStyle(document.documentElement).getPropertyValue('--wit-surface-1').trim() || '#0d1321';
+      getComputedStyle(document.documentElement).getPropertyValue('--wit-surface-1').trim() || '#0f121a';
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -176,7 +182,7 @@
       const botY = y + ROW_H / 2;
 
       for (const edge of c.edges) {
-        ctx.strokeStyle = COLORS[edge.color_idx % COLORS.length];
+        ctx.strokeStyle = palette[edge.color_idx % palette.length];
         ctx.lineWidth = 2;
         ctx.beginPath();
         const x1 = laneX(edge.from_lane);
@@ -199,7 +205,7 @@
       }
 
       const cx = laneX(c.lane);
-      const col = COLORS[c.color_idx % COLORS.length];
+      const col = palette[c.color_idx % palette.length];
       const isSelected = c.sha === selectedSha;
 
       if (isSelected) {
@@ -232,6 +238,13 @@
     void selectedSha;
     void graphWidth;
     requestAnimationFrame(drawCanvas);
+  });
+
+  // Immediately repaint graph lane palette when dark/light theme toggles
+  $effect(() => {
+    const obs = new MutationObserver(() => requestAnimationFrame(drawCanvas));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
   });
 
   function formatRelTime(ts: number) {
@@ -394,12 +407,12 @@
             {#each commit.refs.slice(0, 3) as r}
               <span
                 class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold font-mono flex items-center gap-1 {r.is_head
-                  ? 'bg-accent text-slate-950'
+                  ? 'bg-accent text-on-accent'
                   : r.kind === 'tag'
-                    ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                    ? 'bg-amber-500/15 text-warn border border-amber-500/30'
                     : r.kind === 'remote_branch'
                       ? 'bg-accent-2/15 text-accent-2 border border-accent-2/30'
-                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'}"
+                      : 'bg-emerald-500/15 text-ok border border-emerald-500/30'}"
               >
                 {r.name}
               </span>
@@ -535,7 +548,7 @@
                 {/if}
                 <button
                   onclick={() => triggerAiReview(c.sha)}
-                  class="w-full py-1.5 rounded-lg bg-accent-2 text-slate-950 font-semibold text-xs hover:brightness-110"
+                  class="w-full py-1.5 rounded-lg bg-accent-2 text-white font-semibold text-xs hover:brightness-110"
                 >
                   Run AI Agent on {c.short_sha}
                 </button>
