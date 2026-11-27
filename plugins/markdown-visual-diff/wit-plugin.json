@@ -1,0 +1,21 @@
+{
+  "id": "community.markdown-side-by-side",
+  "name": "Markdown Visual Comparator",
+  "version": "1.0.0",
+  "description": "Reference external Web UI plugin rendering before/after Markdown side-by-side using the wit-comparator-sdk postMessage bridge",
+  "author": "wit",
+  "kind": "web",
+  "entry": "index.html",
+  "args": [],
+  "priority": 95,
+  "modes": ["2-way"],
+  "matchers": {
+    "extensions": ["md", "markdown", "mdx"],
+    "globs": ["README*", "CHANGELOG*"],
+    "mime_prefixes": ["text/markdown"],
+    "magic_hex": [],
+    "match_all": false
+  },
+  "enabled": true,
+  "builtin": false
+}

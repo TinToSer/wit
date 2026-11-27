@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Community Discussions & Plugin Showcase
+    url: https://github.com/TinToSer/wit/discussions
+    about: Ask questions, share automation recipes, and showcase custom file comparator plugins
+  - name: wit Interactive Website & Docs
+    url: https://tintoser.github.io/wit/
+    about: Explore live interactive demos, architecture overview, and quickstart guides

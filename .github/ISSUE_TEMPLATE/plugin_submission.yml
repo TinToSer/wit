@@ -1,0 +1,30 @@
+name: Share a Comparator Plugin or Workflow Blueprint
+description: Showcase a custom File Comparator Plugin (Web / WASM / CLI) or Automation Rule for the wit community
+title: "[Plugin / Blueprint]: "
+labels: ["plugin"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Plugin or Workflow Name
+      placeholder: "e.g. PDF Visual Comparator / Auto-AI PR Auditor"
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Type
+      options:
+        - Web UI Comparator Plugin (wit-comparator-sdk)
+        - WASM Comparator Plugin (wasmi)
+        - CLI / JSON-RPC Comparator Plugin
+        - Automation / AI Workflow Blueprint
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Repository URL, Manifest & Description
+      description: Share your repo link, supported file extensions/triggers, and screenshots!
+    validations:
+      required: true

@@ -1,0 +1,68 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/wit-core",
+    "crates/wit-plugins",
+    "crates/wit-automation",
+    "crates/wit-server",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+# Async & Web
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8", features = ["ws", "macros"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "fs", "trace", "compression-gzip"] }
+futures-util = "0.3"
+
+# Serialization & Data
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+toml = "0.8"
+
+# Git & Diff
+gix = { version = "0.70", default-features = false, features = ["max-performance-safe", "revision", "blob-diff"] }
+imara-diff = "0.1"
+
+# Plugins (lightweight pure-Rust WASM interpreter)
+wasmi = "0.40"
+
+# Automation, Watching, Networking & Storage
+rusqlite = { version = "0.32", features = ["bundled"] }
+notify = "7"
+regex = "1"
+globset = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+lettre = { version = "0.11", default-features = false, features = ["tokio1", "tokio1-rustls-tls", "smtp-transport", "builder", "hostname"] }
+
+# Utilities
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+clap = { version = "4", features = ["derive"] }
+base64 = "0.22"
+mime_guess = "2"
+sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+rust-embed = "8"
+dirs = "5"
+tempfile = "3"
+
+# Internal crates
+wit-core = { path = "crates/wit-core" }
+wit-plugins = { path = "crates/wit-plugins" }
+wit-automation = { path = "crates/wit-automation" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,592 @@
+<script lang="ts">
+  import { fly, fade } from 'svelte/transition';
+  import {
+    GitBranch,
+    GitCommitHorizontal,
+    FileDiff,
+    Wrench,
+    Puzzle,
+    Zap,
+    GitFork,
+    FolderOpen,
+    RefreshCw,
+    ArrowDownToLine,
+    ArrowUpFromLine,
+    Sun,
+    Moon,
+    Command,
+    Cpu,
+    MemoryStick,
+    AlertTriangle,
+    FolderTree,
+  } from 'lucide-svelte';
+  import { api, connectLiveEvents } from './lib/api';
+  import CloneModal from './lib/components/CloneModal.svelte';
+  import CommitGraph from './lib/components/CommitGraph.svelte';
+  import ChangesView from './lib/components/ChangesView.svelte';
+  import BranchesToolsView from './lib/components/BranchesToolsView.svelte';
+  import PluginsView from './lib/components/PluginsView.svelte';
+  import AutomationView from './lib/components/AutomationView.svelte';
+  import RebaseModal from './lib/components/RebaseModal.svelte';
+  import CommandPalette, { type PaletteItem } from './lib/components/CommandPalette.svelte';
+  import type {
+    AiAnnotation,
+    AutomationConfig,
+    BranchInfo,
+    CloneProgress,
+    CommitNode,
+    RecentRepo,
+    RepoInfo,
+    RepoStatus,
+    RuleRunRecord,
+    SystemStats,
+  } from './lib/types';
+
+  type ActiveTab = 'graph' | 'changes' | 'tools' | 'plugins' | 'automation';
+
+  let activeTab = $state<ActiveTab>('graph');
+  let darkMode = $state(true);
+
+  let currentRepo = $state('');
+  let repoInfo = $state<RepoInfo | null>(null);
+  let repoStatus = $state<RepoStatus | null>(null);
+  let branches = $state<BranchInfo[]>([]);
+  let recentRepos = $state<RecentRepo[]>([]);
+  let refreshSeq = $state(0);
+
+  let cloneOpen = $state(false);
+  let activeCloneJobId = $state<string | null>(null);
+  let cloneProgress = $state<CloneProgress | null>(null);
+
+  let paletteOpen = $state(false);
+  let rebaseState = $state<{ open: boolean; ontoSha: string; commits: CommitNode[] }>({
+    open: false,
+    ontoSha: '',
+    commits: [],
+  });
+
+  let autoConfig = $state<AutomationConfig>({
+    enabled: false,
+    fetch_interval_secs: 60,
+    max_concurrent_jobs: 2,
+    watch_fs: true,
+  });
+  let runs = $state<RuleRunRecord[]>([]);
+  let annotations = $state<AiAnnotation[]>([]);
+  let stats = $state<SystemStats>({
+    rss_mb: 0,
+    cpu_percent: 0,
+    automation_enabled: false,
+    watched_repos: 0,
+    uptime_secs: 0,
+  });
+
+  let syncing = $state(false);
+  let toasts = $state<Array<{ id: number; msg: string; tone: 'info' | 'ok' | 'err' }>>([]);
+  let nextToastId = 1;
+
+  let dirtyCount = $derived(
+    (repoStatus?.staged.length ?? 0) +
+      (repoStatus?.unstaged.length ?? 0) +
+      (repoStatus?.untracked.length ?? 0) +
+      (repoStatus?.conflicted.length ?? 0)
+  );
+
+  function pushToast(msg: string, tone: 'info' | 'ok' | 'err' = 'info') {
+    const id = nextToastId++;
+    toasts = [...toasts.slice(-3), { id, msg, tone }];
+    setTimeout(() => {
+      toasts = toasts.filter((t) => t.id !== id);
+    }, 3800);
+  }
+
+  function toggleTheme() {
+    darkMode = !darkMode;
+    document.documentElement.classList.toggle('dark', darkMode);
+  }
+
+  async function refreshRepo() {
+    if (!currentRepo) return;
+    try {
+      const [info, st, br, anns] = await Promise.all([
+        api.repoInfo(currentRepo),
+        api.status(currentRepo),
+        api.branches(currentRepo),
+        api.annotations(currentRepo),
+      ]);
+      repoInfo = info;
+      repoStatus = st;
+      branches = br;
+      annotations = anns;
+      refreshSeq++;
+    } catch (e: unknown) {
+      pushToast(e instanceof Error ? e.message : String(e), 'err');
+    }
+  }
+
+  async function openRepoPath(path: string) {
+    if (!path.trim()) return;
+    try {
+      const info = await api.openRepo(path.trim());
+      currentRepo = info.path;
+      repoInfo = info;
+      const rec = await api.recentRepos();
+      recentRepos = rec.repos;
+      await refreshRepo();
+      pushToast(`Opened ${info.name}`, 'ok');
+    } catch (e: unknown) {
+      pushToast(e instanceof Error ? e.message : String(e), 'err');
+    }
+  }
+
+  async function promptOpenLocal() {
+    const p = prompt('Enter path to local Git repository (or new folder to initialize):', currentRepo || 'C:\\Users\\DYDX\\');
+    if (!p) return;
+    try {
+      await openRepoPath(p);
+    } catch {
+      if (confirm(`"${p}" is not a Git repository. Initialize a new Git repository there?`)) {
+        const info = await api.initRepo(p);
+        currentRepo = info.path;
+        await refreshRepo();
+        pushToast(`Initialized new repo at ${info.path}`, 'ok');
+      }
+    }
+  }
+
+  async function doSync(kind: 'fetch' | 'pull' | 'push') {
+    if (!currentRepo) return;
+    syncing = true;
+    try {
+      if (kind === 'fetch') await api.fetch(currentRepo, true);
+      else if (kind === 'pull') await api.pull(currentRepo, false);
+      else await api.push(currentRepo);
+      pushToast(`${kind.toUpperCase()} completed`, 'ok');
+      await refreshRepo();
+    } catch (e: unknown) {
+      pushToast(e instanceof Error ? e.message : String(e), 'err');
+    } finally {
+      syncing = false;
+    }
+  }
+
+  async function toggleAutomationMaster() {
+    try {
+      const saved = await api.saveAutomationConfig({ ...autoConfig, enabled: !autoConfig.enabled });
+      autoConfig = saved;
+      pushToast(`Automation Mode ${saved.enabled ? 'ENABLED' : 'paused'}`, saved.enabled ? 'ok' : 'info');
+    } catch (e: unknown) {
+      pushToast(e instanceof Error ? e.message : String(e), 'err');
+    }
+  }
+
+  let paletteItems: PaletteItem[] = $derived([
+    { id: 'clone', label: 'Clone Repository (Tree-Info-Only / Full Toggle)', hint: 'Modal', action: () => (cloneOpen = true) },
+    { id: 'open', label: 'Open or Initialize Local Repository', hint: 'Path', action: promptOpenLocal },
+    { id: 'fetch', label: 'Git Fetch All (--prune)', hint: 'Remote', action: () => doSync('fetch') },
+    { id: 'pull', label: 'Git Pull', hint: 'Remote', action: () => doSync('pull') },
+    { id: 'push', label: 'Git Push', hint: 'Remote', action: () => doSync('push') },
+    { id: 'auto', label: `${autoConfig.enabled ? 'Pause' : 'Enable'} Automation Mode`, hint: 'Daemon', action: toggleAutomationMaster },
+    { id: 'tab-graph', label: 'Go to Commit Graph & History', hint: '1', action: () => (activeTab = 'graph') },
+    { id: 'tab-changes', label: 'Go to Working Tree & Staging', hint: '2', action: () => (activeTab = 'changes') },
+    { id: 'tab-tools', label: 'Go to Branches, Reflog, Tree, Blame & Bisect', hint: '3', action: () => (activeTab = 'tools') },
+    { id: 'tab-plugins', label: 'Go to File Comparator Plugins', hint: '4', action: () => (activeTab = 'plugins') },
+    { id: 'tab-auto', label: 'Go to Automation Rules & AI Agents', hint: '5', action: () => (activeTab = 'automation') },
+    { id: 'theme', label: 'Toggle Dark / Light Theme', hint: 'UI', action: toggleTheme },
+  ]);
+
+  // Bootstrap app & WebSocket stream
+  $effect(() => {
+    (async () => {
+      try {
+        const [rec, cfg, runList] = await Promise.all([
+          api.recentRepos(),
+          api.automationConfig(),
+          api.runs(40),
+        ]);
+        recentRepos = rec.repos;
+        autoConfig = cfg;
+        runs = runList;
+        const initial = rec.default_repo || rec.repos[0]?.path;
+        if (initial) {
+          currentRepo = initial;
+          await refreshRepo();
+        }
+      } catch (e: unknown) {
+        pushToast(e instanceof Error ? e.message : String(e), 'err');
+      }
+    })();
+
+    const disconnect = connectLiveEvents((evt) => {
+      if (evt.event === 'system_stats') {
+        stats = evt;
+      } else if (evt.event === 'clone_progress') {
+        if (!activeCloneJobId || evt.job_id === activeCloneJobId) {
+          cloneProgress = evt;
+        }
+      } else if (evt.event === 'repo_changed') {
+        if (currentRepo && evt.repo_path.toLowerCase() === currentRepo.toLowerCase()) {
+          refreshRepo();
+        }
+      } else if (evt.event === 'automation_run_updated') {
+        const idx = runs.findIndex((r) => r.id === evt.id);
+        if (idx >= 0) {
+          runs = runs.map((r) => (r.id === evt.id ? evt : r));
+        } else {
+          runs = [evt, ...runs].slice(0, 60);
+        }
+      } else if (evt.event === 'ai_annotation_created') {
+        annotations = [evt, ...annotations];
+        pushToast(`AI Agent (${evt.agent_name}) reviewed ${evt.commit_sha.slice(0, 7)}`, 'ok');
+      } else if (evt.event === 'notification') {
+        pushToast(`${evt.title}: ${evt.body}`, evt.severity === 'critical' ? 'err' : 'info');
+      }
+    });
+
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        paletteOpen = !paletteOpen;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+
+    return () => {
+      disconnect();
+      window.removeEventListener('keydown', onKey);
+    };
+  });
+</script>
+
+<div class="h-screen w-screen flex flex-col bg-surface-0 text-text-1 overflow-hidden">
+  <!-- Top Toolbar -->
+  <header class="h-12 shrink-0 flex items-center justify-between gap-3 px-3 border-b border-border-subtle bg-surface-1/95 wit-glass z-20">
+    <!-- Left: Brand + Repo Switcher + Clone -->
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="flex items-center gap-2 pr-2 border-r border-border-subtle">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-accent to-accent-2 flex items-center justify-center shadow-md shadow-accent/20">
+          <GitBranch class="w-4 h-4 text-slate-950" />
+        </div>
+        <span class="font-bold tracking-tight text-sm text-text-1">wit</span>
+      </div>
+
+      <!-- Repo selector -->
+      <select
+        value={currentRepo}
+        onchange={(e) => openRepoPath((e.target as HTMLSelectElement).value)}
+        class="px-2.5 py-1.5 rounded-xl bg-surface-2 border border-border-subtle text-xs font-medium text-text-1 max-w-[200px] truncate"
+      >
+        {#if !currentRepo}
+          <option value="">No repo selected</option>
+        {/if}
+        {#each recentRepos as r}
+          <option value={r.path}>{r.name}</option>
+        {/each}
+      </select>
+
+      <button
+        onclick={promptOpenLocal}
+        title="Open or Init local repository"
+        class="p-1.5 rounded-xl bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 transition-colors"
+      >
+        <FolderOpen class="w-3.5 h-3.5" />
+      </button>
+
+      <button
+        onclick={() => {
+          cloneProgress = null;
+          cloneOpen = true;
+        }}
+        class="px-3 py-1.5 rounded-xl bg-accent/15 text-accent hover:bg-accent/25 border border-accent/25 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95"
+      >
+        <GitFork class="w-3.5 h-3.5" /> Clone
+      </button>
+
+      {#if repoInfo}
+        <div class="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface-0 border border-border-subtle text-xs font-mono">
+          <GitBranch class="w-3.5 h-3.5 text-emerald-400" />
+          <span class="text-text-1 font-semibold">{repoInfo.head_branch ?? repoInfo.head_sha?.slice(0, 7) ?? 'unborn'}</span>
+          {#if repoInfo.is_partial_clone}
+            <span
+              class="ml-1 px-1.5 py-0.5 rounded bg-accent/15 text-accent text-[10px] font-sans font-semibold flex items-center gap-0.5"
+              title={`Partial clone filter: ${repoInfo.partial_filter}`}
+            >
+              <FolderTree class="w-3 h-3" /> Tree-Only
+            </span>
+          {/if}
+        </div>
+      {/if}
+    </div>
+
+    <!-- Center/Right: Sync + Automation Toggle + Command Palette + Theme -->
+    <div class="flex items-center gap-1.5">
+      {#if currentRepo}
+        <div class="flex items-center rounded-xl bg-surface-2 border border-border-subtle p-0.5">
+          <button
+            onclick={() => doSync('fetch')}
+            disabled={syncing}
+            class="px-2.5 py-1 rounded-lg text-xs text-text-2 hover:text-text-1 hover:bg-surface-1 flex items-center gap-1 transition-colors"
+            title="Fetch all remotes"
+          >
+            <RefreshCw class="w-3.5 h-3.5 {syncing ? 'animate-spin text-accent' : ''}" />
+            <span class="hidden sm:inline">Fetch</span>
+          </button>
+          <button
+            onclick={() => doSync('pull')}
+            disabled={syncing}
+            class="px-2.5 py-1 rounded-lg text-xs text-text-2 hover:text-text-1 hover:bg-surface-1 flex items-center gap-1 transition-colors"
+            title="Pull from upstream"
+          >
+            <ArrowDownToLine class="w-3.5 h-3.5" />
+            <span class="hidden sm:inline">Pull</span>
+            {#if (repoInfo?.behind ?? 0) > 0}
+              <span class="px-1 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px]">{repoInfo?.behind}</span>
+            {/if}
+          </button>
+          <button
+            onclick={() => doSync('push')}
+            disabled={syncing}
+            class="px-2.5 py-1 rounded-lg text-xs text-text-2 hover:text-text-1 hover:bg-surface-1 flex items-center gap-1 transition-colors"
+            title="Push to remote"
+          >
+            <ArrowUpFromLine class="w-3.5 h-3.5" />
+            <span class="hidden sm:inline">Push</span>
+            {#if (repoInfo?.ahead ?? 0) > 0}
+              <span class="px-1 rounded bg-accent/20 text-accent font-mono text-[10px]">{repoInfo?.ahead}</span>
+            {/if}
+          </button>
+        </div>
+      {/if}
+
+      <!-- Live Automation Mode Quick Switch -->
+      <button
+        onclick={toggleAutomationMaster}
+        title="Toggle background Automation Mode"
+        class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all {autoConfig.enabled
+          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+          : 'bg-surface-2 border-border-subtle text-text-2 hover:text-text-1'}"
+      >
+        <span class="w-2 h-2 rounded-full {autoConfig.enabled ? 'bg-emerald-400 wit-pulse-dot' : 'bg-text-3'}"></span>
+        <span class="hidden md:inline">Auto</span>
+      </button>
+
+      <button
+        onclick={() => (paletteOpen = true)}
+        class="px-2.5 py-1.5 rounded-xl bg-surface-2 border border-border-subtle text-xs text-text-2 hover:text-text-1 flex items-center gap-1.5"
+        title="Command Palette (Ctrl+K)"
+      >
+        <Command class="w-3.5 h-3.5" />
+        <kbd class="hidden sm:inline text-[10px] font-mono text-text-3">Ctrl+K</kbd>
+      </button>
+
+      <button
+        onclick={toggleTheme}
+        class="p-1.5 rounded-xl bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1"
+        title="Toggle theme"
+      >
+        {#if darkMode}
+          <Sun class="w-3.5 h-3.5" />
+        {:else}
+          <Moon class="w-3.5 h-3.5" />
+        {/if}
+      </button>
+    </div>
+  </header>
+
+  <!-- Repo Special State Alert (Merge / Rebase / Bisect in progress) -->
+  {#if repoInfo && repoInfo.state !== 'clean'}
+    <div class="px-4 py-1.5 bg-amber-500/15 border-b border-amber-500/30 flex items-center justify-between text-xs text-amber-300">
+      <div class="flex items-center gap-2 font-medium">
+        <AlertTriangle class="w-4 h-4" />
+        <span>Repository state: <strong class="uppercase">{repoInfo.state.replace('_', ' ')}</strong> in progress</span>
+      </div>
+      <div class="flex gap-2">
+        {#if repoInfo.state === 'merging'}
+          <button
+            onclick={async () => {
+              await api.mergeAbort(currentRepo);
+              refreshRepo();
+            }}
+            class="px-2.5 py-0.5 rounded bg-red-500/20 text-red-300 hover:bg-red-500/30"
+          >
+            Abort Merge
+          </button>
+        {:else if repoInfo.state === 'rebasing'}
+          <button
+            onclick={async () => {
+              await api.rebaseAction(currentRepo, 'continue');
+              refreshRepo();
+            }}
+            class="px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300"
+          >
+            Continue Rebase
+          </button>
+          <button
+            onclick={async () => {
+              await api.rebaseAction(currentRepo, 'abort');
+              refreshRepo();
+            }}
+            class="px-2.5 py-0.5 rounded bg-red-500/20 text-red-300"
+          >
+            Abort Rebase
+          </button>
+        {/if}
+      </div>
+    </div>
+  {/if}
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex overflow-hidden">
+    <!-- Left Navigation Rail -->
+    <nav class="w-14 shrink-0 border-r border-border-subtle bg-surface-1 flex flex-col items-center py-3 gap-2">
+      {#each [
+        { id: 'graph' as ActiveTab, title: 'History & Graph', Icon: GitCommitHorizontal, badge: 0 },
+        { id: 'changes' as ActiveTab, title: 'Changes & Staging', Icon: FileDiff, badge: dirtyCount },
+        { id: 'tools' as ActiveTab, title: 'Branches, Reflog, Tree & Bisect', Icon: Wrench, badge: 0 },
+        { id: 'plugins' as ActiveTab, title: 'Comparator Plugins', Icon: Puzzle, badge: 0 },
+        { id: 'automation' as ActiveTab, title: 'Automation & AI Workflows', Icon: Zap, badge: 0 },
+      ] as nav}
+        <button
+          onclick={() => (activeTab = nav.id)}
+          title={nav.title}
+          class="relative w-10 h-10 rounded-xl flex items-center justify-center transition-all {activeTab === nav.id
+            ? 'bg-accent/15 text-accent shadow-inner'
+            : 'text-text-2 hover:text-text-1 hover:bg-surface-2'}"
+        >
+          {#if activeTab === nav.id}
+            <span class="absolute -left-2 top-2 bottom-2 w-1 rounded-r-full bg-accent"></span>
+          {/if}
+          <nav.Icon class="w-5 h-5" />
+          {#if nav.badge > 0}
+            <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-slate-950 text-[10px] font-bold flex items-center justify-center">
+              {nav.badge}
+            </span>
+          {/if}
+        </button>
+      {/each}
+    </nav>
+
+    <!-- Active Content Area -->
+    <main class="flex-1 overflow-hidden relative">
+      {#if !currentRepo && (activeTab === 'graph' || activeTab === 'changes' || activeTab === 'tools')}
+        <div class="h-full flex flex-col items-center justify-center gap-4 text-center p-6">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent/20 to-accent-2/20 border border-accent/30 flex items-center justify-center">
+            <GitBranch class="w-8 h-8 text-accent" />
+          </div>
+          <div class="space-y-1">
+            <h1 class="text-lg font-bold text-text-1">Welcome to wit</h1>
+            <p class="text-xs text-text-2 max-w-md">
+              Ultra-low-footprint Web Git Client with Tree-Info-Only partial cloning, extensible file comparator plugins, and AI workflow automation.
+            </p>
+          </div>
+          <div class="flex gap-2.5">
+            <button
+              onclick={() => (cloneOpen = true)}
+              class="px-4 py-2 rounded-xl bg-accent text-slate-950 font-semibold text-xs flex items-center gap-1.5"
+            >
+              <GitFork class="w-4 h-4" /> Clone Repository
+            </button>
+            <button
+              onclick={promptOpenLocal}
+              class="px-4 py-2 rounded-xl bg-surface-1 border border-border-strong text-text-1 text-xs font-medium flex items-center gap-1.5 hover:bg-surface-2"
+            >
+              <FolderOpen class="w-4 h-4" /> Open Local Repo
+            </button>
+          </div>
+        </div>
+      {:else if activeTab === 'graph'}
+        <CommitGraph
+          repo={currentRepo}
+          {branches}
+          {annotations}
+          {refreshSeq}
+          onRepoMutated={refreshRepo}
+          onToast={pushToast}
+          onOpenRebase={(ontoSha, commits) => (rebaseState = { open: true, ontoSha, commits })}
+        />
+      {:else if activeTab === 'changes'}
+        <ChangesView
+          repo={currentRepo}
+          status={repoStatus}
+          onRepoMutated={refreshRepo}
+          onToast={pushToast}
+        />
+      {:else if activeTab === 'tools'}
+        <BranchesToolsView
+          repo={currentRepo}
+          {branches}
+          {refreshSeq}
+          onRepoMutated={refreshRepo}
+          onToast={pushToast}
+        />
+      {:else if activeTab === 'plugins'}
+        <PluginsView onToast={pushToast} />
+      {:else if activeTab === 'automation'}
+        <AutomationView
+          repo={currentRepo}
+          config={autoConfig}
+          {runs}
+          {annotations}
+          onConfigChanged={(cfg) => (autoConfig = cfg)}
+          onToast={pushToast}
+        />
+      {/if}
+    </main>
+  </div>
+
+  <!-- Minimal Resource Footprint Status Bar -->
+  <footer class="h-7 shrink-0 px-3 border-t border-border-subtle bg-surface-1 flex items-center justify-between text-[11px] text-text-2 font-mono">
+    <div class="flex items-center gap-3 truncate">
+      <span class="truncate">{currentRepo || 'No repository loaded'}</span>
+      {#if repoInfo?.remotes[0]}
+        <span class="hidden md:inline text-text-3 truncate max-w-xs">{repoInfo.remotes[0].fetch_url}</span>
+      {/if}
+    </div>
+    <div class="flex items-center gap-3 shrink-0">
+      <span class="flex items-center gap-1 text-emerald-400" title="Backend process resident memory (RSS)">
+        <MemoryStick class="w-3 h-3" /> {stats.rss_mb.toFixed(1)} MB
+      </span>
+      <span class="flex items-center gap-1 text-accent" title="Backend process CPU usage">
+        <Cpu class="w-3 h-3" /> {stats.cpu_percent.toFixed(1)}%
+      </span>
+      <span class="hidden sm:inline text-text-3">Watching {stats.watched_repos} repo(s)</span>
+    </div>
+  </footer>
+</div>
+
+<!-- Modals -->
+<CloneModal
+  open={cloneOpen}
+  activeProgress={cloneProgress}
+  onClose={() => (cloneOpen = false)}
+  onJobStarted={(jobId) => (activeCloneJobId = jobId)}
+  onCloned={(rp) => openRepoPath(rp)}
+/>
+
+<RebaseModal
+  open={rebaseState.open}
+  repo={currentRepo}
+  ontoSha={rebaseState.ontoSha}
+  initialCommits={rebaseState.commits}
+  onClose={() => (rebaseState.open = false)}
+  onDone={refreshRepo}
+  onToast={pushToast}
+/>
+
+<CommandPalette open={paletteOpen} items={paletteItems} onClose={() => (paletteOpen = false)} />
+
+<!-- Animated Toasts -->
+<div class="fixed bottom-9 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+  {#each toasts as t (t.id)}
+    <div
+      transition:fly={{ x: 24, duration: 180 }}
+      class="pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl wit-glass {t.tone === 'err'
+        ? 'bg-red-950/90 border-red-500/40 text-red-200'
+        : t.tone === 'ok'
+          ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
+          : 'bg-surface-1/95 border-border-strong text-text-1'}"
+    >
+      {t.msg}
+    </div>
+  {/each}
+</div>

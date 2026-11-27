@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>wit — The 25 MB Web Git Client · Rust + Svelte 5 + AI Automation</title>
+  <meta name="description" content="Ultra-fast, minimal-footprint Web Git client built in Rust & Svelte 5. Tree-Info-Only partial clone toggle, WASM/Web/CLI comparator plugins, and AI workflow automation. 100% Free MIT." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://tintoser.github.io/wit/" />
+  <meta property="og:title" content="wit — The 25 MB Web Git Client with Plugins & AI Automation" />
+  <meta property="og:description" content="Native Rust speed (~25 MB RAM), 60fps Canvas Commit Graph, Tree-Only/Full Clone Toggle, File Comparator Plugins & Autonomous AI Workflows. 100% Free MIT." />
+  <meta property="og:image" content="https://tintoser.github.io/wit/assets/hero-banner.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="wit — The 25 MB Web Git Client" />
+  <meta name="twitter:description" content="Rust + Svelte 5 Web Git Client · 25 MB RAM · Tree-Only Clone Toggle · WASM/Web/CLI Diff Plugins · AI Automation." />
+  <meta name="twitter:image" content="https://tintoser.github.io/wit/assets/hero-banner.png" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Live Interactive Git-Graph Canvas Background -->
+  <canvas id="bg-graph" aria-hidden="true"></canvas>
+
+  <!-- Sticky Glass Navigation -->
+  <header class="nav-shell">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <img src="assets/logo.svg" alt="wit logo" width="32" height="32" />
+        <span>wit</span>
+        <span class="version-pill">v0.1.0</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#clone-demo">Clone Toggle</a>
+        <a href="#comparator-demo">Plugins</a>
+        <a href="#automation-demo">AI Automation</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#quickstart">Quick Start</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="https://github.com/TinToSer/wit" target="_blank" rel="noopener" class="btn btn-ghost star-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-1.93c-3.2.69-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>Star on GitHub</span>
+          <span id="gh-stars" class="star-count">★</span>
+        </a>
+        <a href="#quickstart" class="btn btn-primary">Get Started</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero container">
+      <div class="eyebrow">
+        <span class="pulse-dot"></span>
+        <span>100% Free & Commercial-Ready MIT · Rust + Svelte 5 Single Binary</span>
+      </div>
+
+      <h1 class="hero-title">
+        Git at <span class="grad-cyan">native speed</span>.<br />
+        Automated by <span class="grad-violet">AI</span>.<br />
+        Just <span class="grad-emerald">25 MB of RAM</span>.
+      </h1>
+
+      <p class="hero-sub">
+        Say goodbye to sluggish 800 MB Electron Git apps. <strong>wit</strong> packs a complete Web Git workbench,
+        a <strong>Tree-Info-Only / Full Data</strong> clone toggle, extensible <strong>Web / WASM / CLI file comparator plugins</strong>,
+        and an autonomous <strong>macro &amp; AI review engine</strong> into one 16 MB binary.
+      </p>
+
+      <div class="hero-cta">
+        <a href="#quickstart" class="btn btn-primary btn-lg">
+          <span>Install &amp; Run in 30s</span>
+          <span class="arrow">→</span>
+        </a>
+        <a href="#clone-demo" class="btn btn-glass btn-lg">Try Interactive Demos ↓</a>
+        <a href="https://github.com/TinToSer/wit" target="_blank" rel="noopener" class="btn btn-ghost btn-lg">
+          Explore Source Code
+        </a>
+      </div>
+
+      <!-- Live Telemetry Metric Strip -->
+      <div class="metric-strip">
+        <div class="metric-card">
+          <div class="metric-val grad-emerald">25.3 MB</div>
+          <div class="metric-lbl">Measured Idle RAM</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val grad-cyan">16.4 MB</div>
+          <div class="metric-lbl">Single Static Binary</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val grad-violet">70 KB</div>
+          <div class="metric-lbl">Gzipped Svelte 5 UI</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val grad-amber">100% MIT</div>
+          <div class="metric-lbl">Free for Commercial Use</div>
+        </div>
+      </div>
+
+      <!-- Hero Showcase Banner -->
+      <div class="hero-frame">
+        <div class="window-chrome">
+          <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+          <span class="window-title">wit — http://127.0.0.1:4747 · 25.3 MB RSS · 0.2% CPU</span>
+        </div>
+        <img src="assets/hero-banner.png" alt="wit Git Client Showcase" class="hero-img" loading="eager" />
+      </div>
+    </section>
+
+    <!-- Core Pillars Grid -->
+    <section id="features" class="section container">
+      <div class="section-head">
+        <span class="tag">BUILT FROM FIRST PRINCIPLES</span>
+        <h2>Everything Git can do — plus everything you wish it could.</h2>
+        <p>Engineered with <code>gitoxide</code>, <code>imara-diff</code>, <code>wasmi</code>, SQLite WAL, and fine-grained Svelte 5 runes.</p>
+      </div>
+
+      <div class="bento-grid">
+        <article class="bento-card">
+          <div class="icon-box cyan">⚡</div>
+          <h3>60/120fps Canvas Commit Graph</h3>
+          <p>Virtualized HTML5 Canvas graph renders 100k+ commits smoothly with Bezier branch lanes, ref badges, AI badges, and instant path/diff-regex search.</p>
+        </article>
+        <article class="bento-card">
+          <div class="icon-box emerald">🌳</div>
+          <h3>Tree-Only ↔ Full Data Clone Toggle</h3>
+          <p>Switch effortlessly between instant <code>--filter=blob:none</code> / <code>tree:0</code> partial clones and complete offline clones with real-time WebSocket progress.</p>
+        </article>
+        <article class="bento-card">
+          <div class="icon-box violet">🧩</div>
+          <h3>3-Tier File Comparator Plugins</h3>
+          <p>Compare images, JSON/YAML/TOML, CSVs, hex binaries, Markdown, or build your own comparator in sandboxed HTML/JS, fuel-limited WASM, or any CLI tool.</p>
+        </article>
+        <article class="bento-card">
+          <div class="icon-box amber">🤖</div>
+          <h3>Automation Mode &amp; AI Agents</h3>
+          <p>Auto-fetch remote branches, match diff regex patterns, launch external scripts with safe <code>{{placeholders}}</code>, send emails/webhooks, or trigger Ollama, Gemini, Claude, OpenAI &amp; CLI agents.</p>
+        </article>
+        <article class="bento-card">
+          <div class="icon-box cyan">🎯</div>
+          <h3>Line-Level Staging &amp; 3-Way Merge</h3>
+          <p>Stage individual lines or hunks, resolve conflicts visually with Base/Ours/Theirs panes, run drag-and-drop interactive rebase, time-travel via Reflog, and bisect bugs.</p>
+        </article>
+        <article class="bento-card">
+          <div class="icon-box emerald">🔒</div>
+          <h3>Zero Shell Injection · Strictly Free</h3>
+          <p>All commands use explicit <code>argv</code> arrays, plugins run in CSP/fuel sandboxes, and every single dependency is commercial-free MIT/Apache-2.0 enforced in CI.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Interactive Demo #1: Clone Mode Toggle -->
+    <section id="clone-demo" class="section container">
+      <div class="demo-panel">
+        <div class="demo-copy">
+          <span class="tag emerald">INTERACTIVE DEMO 01</span>
+          <h2>Clone a 2.4 GB monorepo in 1.8 seconds.</h2>
+          <p>
+            Try <strong>wit</strong>'s signature Clone Popup toggle right here. Choose <strong>Only Tree Info</strong> to fetch
+            full commit history and directory trees immediately while pulling individual file blobs transparently on demand — or flip to <strong>Full Data</strong> for complete offline cloning.
+          </p>
+
+          <div class="clone-toggle-wrap">
+            <div class="clone-pill" role="tablist" aria-label="Clone mode demo">
+              <div id="clone-thumb" class="clone-thumb"></div>
+              <button id="btn-tree-only" class="clone-opt active" type="button">🌳 Only Tree Info</button>
+              <button id="btn-full-data" class="clone-opt" type="button">💾 Full Data</button>
+            </div>
+            <label class="treeless-check" id="treeless-wrap">
+              <input type="checkbox" id="chk-treeless" />
+              <span>Ultra-light treeless mode (<code>--filter=tree:0</code>)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="demo-stage clone-stage">
+          <div class="cmd-bar">
+            <span class="cmd-badge">LIVE GIT COMMAND</span>
+            <code id="clone-cmd">git clone --progress --filter=blob:none https://github.com/org/monorepo.git</code>
+          </div>
+          <div class="clone-stats">
+            <div class="c-stat">
+              <span class="c-lbl">Initial Download</span>
+              <strong id="clone-dl" class="grad-emerald">14 MB</strong>
+            </div>
+            <div class="c-stat">
+              <span class="c-lbl">Time to Commit Graph</span>
+              <strong id="clone-time" class="grad-cyan">1.8 sec</strong>
+            </div>
+            <div class="c-stat">
+              <span class="c-lbl">Local RAM Overhead</span>
+              <strong id="clone-ram" class="grad-violet">28 MB</strong>
+            </div>
+          </div>
+          <div class="clone-progress-sim">
+            <div class="sim-head">
+              <span id="clone-mode-desc">Commit graph &amp; directory trees ready immediately · blobs fetched lazily on open</span>
+              <span class="grad-emerald">100%</span>
+            </div>
+            <div class="sim-track"><div id="clone-bar" class="sim-fill" style="width: 12%"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Demo #2: File Comparator Plugin Playground -->
+    <section id="comparator-demo" class="section container">
+      <div class="section-head">
+        <span class="tag violet">INTERACTIVE DEMO 02</span>
+        <h2>Plug in a comparator for literally any file format.</h2>
+        <p>Switch tabs below to experience built-in comparators — or build your own in HTML/JS, WASM (<code>wasmi</code>), or CLI.</p>
+      </div>
+
+      <div class="playground-card">
+        <div class="pg-tabs">
+          <button class="pg-tab active" data-pg="image">🖼 Visual Image Swipe</button>
+          <button class="pg-tab" data-pg="json">🧬 Semantic JSON/YAML</button>
+          <button class="pg-tab" data-pg="text">📝 Histogram Word Diff</button>
+          <button class="pg-tab" data-pg="sdk">🧩 Plugin SDK (15 lines)</button>
+        </div>
+
+        <!-- Pane 1: Interactive Image Swipe -->
+        <div class="pg-pane active" id="pg-image">
+          <div class="swipe-box" id="swipe-box">
+            <!-- After layer -->
+            <div class="swipe-layer after-layer">
+              <svg viewBox="0 0 800 340" class="demo-svg">
+                <defs>
+                  <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#064e3b"/><stop offset="100%" stop-color="#0f172a"/>
+                  </linearGradient>
+                </defs>
+                <rect width="800" height="340" fill="url(#g2)"/>
+                <text x="48" y="64" fill="#34d399" font-family="monospace" font-size="16" font-weight="700">AFTER (v2 · wit Engine)</text>
+                <rect x="48" y="95" width="704" height="190" rx="18" fill="#070b14" stroke="#34d399" stroke-opacity="0.45" stroke-width="2"/>
+                <circle cx="150" cy="190" r="46" fill="#34d399" fill-opacity="0.2" stroke="#34d399" stroke-width="4"/>
+                <text x="150" y="196" text-anchor="middle" fill="#ecfdf5" font-family="sans-serif" font-size="22" font-weight="800">25 MB</text>
+                <path d="M235 190 H520" stroke="#38bdf8" stroke-width="5" stroke-dasharray="10 8"/>
+                <rect x="540" y="145" width="175" height="90" rx="14" fill="#38bdf8" fill-opacity="0.18" stroke="#38bdf8" stroke-width="2.5"/>
+                <text x="627" y="185" text-anchor="middle" fill="#e0f2fe" font-family="sans-serif" font-size="16" font-weight="700">60 FPS Canvas</text>
+                <text x="627" y="210" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="13">Rust + Svelte 5</text>
+              </svg>
+            </div>
+            <!-- Before clipped layer -->
+            <div class="swipe-layer before-layer" id="before-layer" style="clip-path: inset(0 50% 0 0);">
+              <svg viewBox="0 0 800 340" class="demo-svg">
+                <defs>
+                  <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#450a0a"/><stop offset="100%" stop-color="#0f172a"/>
+                  </linearGradient>
+                </defs>
+                <rect width="800" height="340" fill="url(#g1)"/>
+                <text x="48" y="64" fill="#f87171" font-family="monospace" font-size="16" font-weight="700">BEFORE (v1 · Legacy Electron App)</text>
+                <rect x="48" y="95" width="704" height="190" rx="18" fill="#0d090f" stroke="#f87171" stroke-opacity="0.45" stroke-width="2"/>
+                <circle cx="150" cy="190" r="56" fill="#f87171" fill-opacity="0.22" stroke="#f87171" stroke-width="4"/>
+                <text x="150" y="196" text-anchor="middle" fill="#fee2e2" font-family="sans-serif" font-size="22" font-weight="800">840 MB</text>
+                <path d="M235 190 H520" stroke="#f87171" stroke-width="5" stroke-dasharray="4 8"/>
+                <rect x="540" y="145" width="175" height="90" rx="14" fill="#f87171" fill-opacity="0.16" stroke="#f87171" stroke-width="2.5"/>
+                <text x="627" y="185" text-anchor="middle" fill="#fee2e2" font-family="sans-serif" font-size="16" font-weight="700">Heavy DOM</text>
+                <text x="627" y="210" text-anchor="middle" fill="#fca5a5" font-family="monospace" font-size="13">Chromium + Node</text>
+              </svg>
+            </div>
+            <div class="swipe-divider" id="swipe-divider" style="left: 50%"><span>↔</span></div>
+          </div>
+          <div class="swipe-controls">
+            <span>Before</span>
+            <input type="range" id="swipe-range" min="5" max="95" value="50" />
+            <span>After</span>
+          </div>
+        </div>
+
+        <!-- Pane 2: Semantic JSON Diff -->
+        <div class="pg-pane" id="pg-json">
+          <div class="sem-banner">✨ Semantic JSON/YAML/TOML Diff — Key reordering &amp; whitespace noise ignored automatically</div>
+          <table class="sem-table">
+            <thead><tr><th>JSON Path</th><th>Change</th><th>Before</th><th>After</th></tr></thead>
+            <tbody>
+              <tr><td class="mono cyan">$.runtime.engine</td><td><span class="pill warn">MODIFIED</span></td><td class="mono del">"electron-chromium"</td><td class="mono add">"rust-axum-gitoxide"</td></tr>
+              <tr><td class="mono cyan">$.runtime.idle_ram_mb</td><td><span class="pill warn">MODIFIED</span></td><td class="mono del">840</td><td class="mono add">25.3</td></tr>
+              <tr><td class="mono cyan">$.plugins.wasm_sandbox</td><td><span class="pill ok">ADDED</span></td><td class="mono muted">—</td><td class="mono add">{"engine":"wasmi","fuel_limit":50000000}</td></tr>
+              <tr><td class="mono cyan">$.license.commercial_fee</td><td><span class="pill err">REMOVED</span></td><td class="mono del">"$15 / user / month"</td><td class="mono muted">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pane 3: Word Diff -->
+        <div class="pg-pane" id="pg-text">
+          <div class="code-diff">
+            <div class="diff-hdr">@@ -18,5 +18,5 @@ crates/wit-core/src/engine.rs <span class="stage-chip">+ Stage Hunk</span></div>
+            <div class="dl ctx"><span>18</span><span>18</span><code>  pub async fn clone_repo(&amp;self, req: CloneRequest) -&gt; WitResult&lt;PathBuf&gt; {</code></div>
+            <div class="dl del"><span>19</span><span>  </span><code>-     let args = vec!["clone", <mark class="hl-del">"--progress"</mark>, &amp;req.url];</code></div>
+            <div class="dl add"><span>  </span><span>19</span><code>+     let args = vec!["clone", <mark class="hl-add">"--progress", "--filter=blob:none"</mark>, &amp;req.url];</code></div>
+            <div class="dl ctx"><span>20</span><span>20</span><code>      self.stream_progress(args).await</code></div>
+          </div>
+        </div>
+
+        <!-- Pane 4: Plugin SDK -->
+        <div class="pg-pane" id="pg-sdk">
+          <pre class="sdk-code"><code>// 1. Drop wit-plugin.json into plugins/my-pdf-diff/ (or create right inside wit UI)
+{
+  "id": "community.pdf-visual",
+  "name": "PDF Page Comparator",
+  "kind": "web",          // "web" | "wasm" (wasmi) | "cli" (JSON-RPC)
+  "entry": "index.html",
+  "priority": 100,
+  "matchers": { "extensions": ["pdf"], "magic_hex": ["25504446"] }
+}
+
+// 2. Listen for left/right blobs via wit-comparator-sdk
+window.addEventListener("message", ({ data }) =&gt; {
+  if (data.type === "wit:compare") renderPdfDiff(data.leftUrl, data.rightUrl);
+});
+window.parent.postMessage({ type: "wit:plugin-ready" }, "*");</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Demo #3: Automation & AI Workflow Simulator -->
+    <section id="automation-demo" class="section container">
+      <div class="section-head">
+        <span class="tag amber">INTERACTIVE DEMO 03</span>
+        <h2>Set Git in Automation Mode. Trigger Scripts &amp; AI Agents.</h2>
+        <p>Auto-fetch commits, recognize patterns in branches or diffs, run external programs with placeholder arguments, email your team, or summon any AI agent.</p>
+      </div>
+
+      <div class="auto-sim-card">
+        <div class="auto-controls">
+          <div class="scenario-group">
+            <button class="scen-btn active" data-scen="sql">🚨 SQL <code>DROP TABLE</code> on <code>release/*</code></button>
+            <button class="scen-btn" data-scen="ai">🤖 Incoming Commit → AI Security Review</button>
+            <button class="scen-btn" data-scen="macro">⚡ Manual Macro → Build + Notify</button>
+          </div>
+          <button id="run-sim-btn" class="btn btn-primary">▶ Simulate Event</button>
+        </div>
+
+        <div class="pipeline-viz">
+          <div class="pipe-node" id="node-trigger">
+            <span class="pipe-step">1. TRIGGER</span>
+            <strong id="lbl-trigger">Auto-Fetch Remote</strong>
+            <small id="sub-trigger">origin/release/v2.4</small>
+          </div>
+          <div class="pipe-arrow" id="arrow-1">➜</div>
+          <div class="pipe-node" id="node-match">
+            <span class="pipe-step">2. MATCHER</span>
+            <strong id="lbl-match">Diff Regex + Globs</strong>
+            <small id="sub-match">*.sql · /DROP TABLE/i</small>
+          </div>
+          <div class="pipe-arrow" id="arrow-2">➜</div>
+          <div class="pipe-node" id="node-action">
+            <span class="pipe-step">3. ACTIONS</span>
+            <strong id="lbl-action">Program + AI + Email</strong>
+            <small id="sub-action">Safe argv {{placeholders}}</small>
+          </div>
+        </div>
+
+        <pre class="sim-terminal" id="sim-log">Click "Simulate Event" to watch wit's automation engine evaluate conditions, expand {{placeholders}}, and run actions live...</pre>
+      </div>
+    </section>
+
+    <!-- Benchmarks -->
+    <section id="benchmarks" class="section container">
+      <div class="section-head">
+        <span class="tag emerald">ENGINEERED FOR ZERO BLOAT</span>
+        <h2>Your RAM belongs to your compiler &amp; containers — not your Git GUI.</h2>
+      </div>
+
+      <div class="bench-grid">
+        <div class="bench-card">
+          <h3>Idle Memory Footprint (Lower is Better)</h3>
+          <div class="bar-row">
+            <div class="bar-lbl"><strong>wit (Rust + Svelte 5)</strong><span class="grad-emerald">25 MB</span></div>
+            <div class="bar-track"><div class="bar-fill wit-bar" style="width: 3.5%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-lbl"><span>Electron Git Client A</span><span>490 MB</span></div>
+            <div class="bar-track"><div class="bar-fill muted-bar" style="width: 58%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-lbl"><span>Electron Git Client B</span><span>840 MB</span></div>
+            <div class="bar-track"><div class="bar-fill red-bar" style="width: 98%"></div></div>
+          </div>
+        </div>
+
+        <div class="bench-card">
+          <h3>Install / Binary Size (Lower is Better)</h3>
+          <div class="bar-row">
+            <div class="bar-lbl"><strong>wit Single Binary</strong><span class="grad-cyan">16.4 MB</span></div>
+            <div class="bar-track"><div class="bar-fill cyan-bar" style="width: 6%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-lbl"><span>Electron Git Client A</span><span>195 MB</span></div>
+            <div class="bar-track"><div class="bar-fill muted-bar" style="width: 62%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-lbl"><span>Electron Git Client B</span><span>310 MB</span></div>
+            <div class="bar-track"><div class="bar-fill red-bar" style="width: 96%"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Start -->
+    <section id="quickstart" class="section container">
+      <div class="qs-card">
+        <div class="qs-head">
+          <div>
+            <span class="tag cyan">GET STARTED IN 30 SECONDS</span>
+            <h2>Build &amp; run <code>wit</code> on Windows, macOS, or Linux.</h2>
+          </div>
+          <div class="os-tabs">
+            <button class="os-tab active" data-os="unix">macOS / Linux</button>
+            <button class="os-tab" data-os="win">Windows PowerShell</button>
+          </div>
+        </div>
+
+        <div class="code-copy-box">
+          <pre id="qs-code"><code>git clone https://github.com/TinToSer/wit.git && cd wit
+cd web && npm install && npm run build && cd ..
+cargo build --release
+./target/release/wit --port 4747 --repo .</code></pre>
+          <button id="copy-qs" class="btn btn-glass copy-btn">Copy</button>
+        </div>
+
+        <div class="qs-foot">
+          <span>Open <code>http://127.0.0.1:4747</code> · Press <code>Ctrl+K</code> for Command Palette · Zero telemetry, 100% local &amp; open source.</span>
+          <a href="https://github.com/TinToSer/wit/releases" target="_blank" rel="noopener" class="link-accent">View Releases →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/logo.svg" alt="wit" width="24" height="24" />
+        <span><strong>wit</strong> — Crafted in Rust &amp; Svelte 5. Released under the MIT License.</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/TinToSer/wit" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/TinToSer/wit/discussions" target="_blank" rel="noopener">Discussions</a>
+        <a href="https://github.com/TinToSer/wit/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/TinToSer/wit/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

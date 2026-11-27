@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --color-surface-0: var(--wit-surface-0);
+  --color-surface-1: var(--wit-surface-1);
+  --color-surface-2: var(--wit-surface-2);
+  --color-surface-3: var(--wit-surface-3);
+  --color-border-subtle: var(--wit-border-subtle);
+  --color-border-strong: var(--wit-border-strong);
+  --color-text-1: var(--wit-text-1);
+  --color-text-2: var(--wit-text-2);
+  --color-text-3: var(--wit-text-3);
+  --color-accent: var(--wit-accent);
+  --color-accent-2: var(--wit-accent-2);
+  --color-ok: #34d399;
+  --color-warn: #fbbf24;
+  --color-err: #f87171;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root {
+  --wit-surface-0: #f8fafc;
+  --wit-surface-1: #ffffff;
+  --wit-surface-2: #f1f5f9;
+  --wit-surface-3: #e2e8f0;
+  --wit-border-subtle: rgba(15, 23, 42, 0.08);
+  --wit-border-strong: rgba(15, 23, 42, 0.16);
+  --wit-text-1: #0f172a;
+  --wit-text-2: #475569;
+  --wit-text-3: #94a3b8;
+  --wit-accent: #0284c7;
+  --wit-accent-2: #7c3aed;
+}
+
+:root.dark {
+  --wit-surface-0: #070b14;
+  --wit-surface-1: #0d1321;
+  --wit-surface-2: #141c2f;
+  --wit-surface-3: #1d2842;
+  --wit-border-subtle: rgba(148, 163, 184, 0.11);
+  --wit-border-strong: rgba(148, 163, 184, 0.22);
+  --wit-text-1: #f1f5f9;
+  --wit-text-2: #94a3b8;
+  --wit-text-3: #64748b;
+  --wit-accent: #38bdf8;
+  --wit-accent-2: #a78bfa;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+}
+
+/* Slim, subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.4);
+}
+
+/* GPU-friendly animations */
+@keyframes wit-pulse-ring {
+  0% { transform: scale(0.95); opacity: 0.85; }
+  70% { transform: scale(1.65); opacity: 0; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+.wit-pulse-dot {
+  position: relative;
+}
+.wit-pulse-dot::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  animation: wit-pulse-ring 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.wit-glass {
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

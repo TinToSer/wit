@@ -1,0 +1,21 @@
+# Rust
+/target
+**/*.rs.bk
+
+# Frontend
+/web/node_modules
+/web/dist
+/web/.svelte-kit
+
+# Local runtime state
+.wit-data/
+*.db
+*.db-shm
+*.db-wal
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

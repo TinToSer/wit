@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --add: rgba(34, 197, 94, 0.14);
+      --del: rgba(239, 68, 68, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      line-height: 1.6;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .badge {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 11px;
+    }
+    .grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+    }
+    .pane {
+      overflow: auto;
+      padding: 18px 22px;
+      border-right: 1px solid var(--border);
+    }
+    .pane:last-child { border-right: none; }
+    .pane-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1, h2, h3 { margin: 12px 0 6px; color: #f8fafc; }
+    h1 { font-size: 1.45em; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+    h2 { font-size: 1.2em; }
+    p { margin: 6px 0; }
+    code {
+      background: rgba(148, 163, 184, 0.15);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.92em;
+    }
+    pre {
+      background: #060a14;
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+    ul { padding-left: 20px; margin: 6px 0; }
+    blockquote {
+      border-left: 3px solid var(--accent);
+      padding-left: 10px;
+      color: var(--muted);
+      margin: 8px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <span id="meta">Waiting for wit-comparator-sdk payload...</span>
+    <span class="badge">Web Plugin · Sandboxed</span>
+  </div>
+  <div class="grid">
+    <div class="pane">
+      <div class="pane-title" id="left-title">Before</div>
+      <div id="left-body"></div>
+    </div>
+    <div class="pane">
+      <div class="pane-title" id="right-title">After</div>
+      <div id="right-body"></div>
+    </div>
+  </div>
+  <script>
+    function escapeHtml(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function renderMd(md) {
+      if (!md) return '<em style="color:#64748b">(empty)</em>';
+      let out = escapeHtml(md);
+      out = out.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+      out = out.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+      out = out.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+      out = out.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+      out = out.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>');
+      out = out.replace(/^\s*[-*] (.+)$/gm, '<li>$1</li>');
+      out = out.replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>');
+      out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+      out = out.replace(/\n{2,}/g, '</p><p>');
+      return '<p>' + out + '</p>';
+    }
+    window.addEventListener('message', (ev) => {
+      const msg = ev.data;
+      if (!msg || msg.type !== 'wit:compare') return;
+      document.getElementById('meta').textContent =
+        `${msg.filePath} · ${msg.leftText.length} B → ${msg.rightText.length} B`;
+      document.getElementById('left-title').textContent = msg.leftLabel || 'Before';
+      document.getElementById('right-title').textContent = msg.rightLabel || 'After';
+      document.getElementById('left-body').innerHTML = renderMd(msg.leftText);
+      document.getElementById('right-body').innerHTML = renderMd(msg.rightText);
+    });
+    window.parent.postMessage({ type: 'wit:plugin-ready' }, '*');
+  </script>
+</body>
+</html>
