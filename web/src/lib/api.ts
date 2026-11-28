@@ -12,14 +12,17 @@ import type {
   ConflictFile,
   DryRunResult,
   FileDiff,
+  GitExecResult,
   LiveEvent,
   MatchedPlugin,
   PluginKind,
   PluginManifest,
   RecentRepo,
+  RefComparison,
   ReflogEntry,
   RemoteInfo,
   RepoInfo,
+  RepoInsights,
   RepoStatus,
   RuleRunRecord,
   SearchHit,
@@ -130,6 +133,15 @@ export const api = {
   conflictFile: (repo: string, path: string) => request<ConflictFile>(`/api/git/conflict?${qs({ repo, path })}`),
   bisectStatus: (repo: string) => request<BisectState>(`/api/git/bisect?${qs({ repo })}`),
   searchRepo: (repo: string, q: string) => request<SearchHit[]>(`/api/git/search?${qs({ repo, q })}`),
+  compareRefs: (repo: string, base: string, head: string) =>
+    request<RefComparison>(`/api/git/compare?${qs({ repo, base, head })}`),
+  fileHistory: (repo: string, path: string, limit = 100) =>
+    request<import('./types').CommitNode[]>(`/api/git/file-history?${qs({ repo, path, limit })}`),
+  repoInsights: (repo: string) => request<RepoInsights>(`/api/git/insights?${qs({ repo })}`),
+  exportPatch: (repo: string, rev: string, base?: string) =>
+    request<{ patch: string }>(`/api/git/patch?${qs({ repo, rev, base })}`),
+  execSafeGit: (repo: string, args: string[]) =>
+    request<GitExecResult>('/api/git/exec', { method: 'POST', body: JSON.stringify({ repo, args }) }),
 
   // Git Writes
   stage: (repo: string, paths: string[] = []) =>
@@ -263,6 +275,20 @@ export const api = {
     cli_args?: string[];
     prompt?: string;
   }) => request<AiAnnotation>('/api/automation/ai/quick-review', { method: 'POST', body: JSON.stringify(req) }),
+  generateCommitMessage: (req: {
+    repo: string;
+    mode?: 'smart_local' | 'ai';
+    provider?: AiProvider;
+    model?: string;
+    endpoint?: string;
+    api_key?: string;
+    api_key_env?: string;
+    cli_command?: string;
+  }) =>
+    request<{ message: string; source: string }>('/api/automation/ai/commit-message', {
+      method: 'POST',
+      body: JSON.stringify(req),
+    }),
 };
 
 export function connectLiveEvents(onEvent: (evt: LiveEvent) => void): () => void {

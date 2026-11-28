@@ -10,20 +10,23 @@
     FileEdit,
     ShieldCheck,
     Loader2,
+    Sparkles,
   } from 'lucide-svelte';
   import { api } from '../api';
   import ComparatorHost from './ComparatorHost.svelte';
   import SplitHandle from './SplitHandle.svelte';
-  import type { ConflictFile, RepoStatus, StatusEntry } from '../types';
+  import InputActionModal from './InputActionModal.svelte';
+  import type { AiProvider, ConflictFile, RepoStatus, StatusEntry } from '../types';
 
   interface Props {
     repo: string;
     status: RepoStatus | null;
     onRepoMutated: () => void;
+    onOpenFileHistory?: (path: string) => void;
     onToast: (msg: string, tone?: 'info' | 'ok' | 'err') => void;
   }
 
-  let { repo, status, onRepoMutated, onToast }: Props = $props();
+  let { repo, status, onRepoMutated, onOpenFileHistory, onToast }: Props = $props();
 
   let sidebarWidth = $state(Number(localStorage.getItem('wit.changes.sidebarWidth')) || 320);
   function setSidebarWidth(w: number) {
@@ -39,6 +42,26 @@
   let amend = $state(false);
   let sign = $state(false);
   let committing = $state(false);
+  let drafting = $state(false);
+  let draftEngine = $state<'smart_local' | AiProvider>('smart_local');
+  let stashModalOpen = $state(false);
+
+  async function draftCommitMsg() {
+    drafting = true;
+    try {
+      const res = await api.generateCommitMessage(
+        draftEngine === 'smart_local'
+          ? { repo, mode: 'smart_local' }
+          : { repo, mode: 'ai', provider: draftEngine }
+      );
+      commitMessage = res.message;
+      onToast(`Drafted commit message (${res.source})`, 'ok');
+    } catch (e: unknown) {
+      onToast(e instanceof Error ? e.message : String(e), 'err');
+    } finally {
+      drafting = false;
+    }
+  }
 
   $effect(() => {
     if (!status) return;
@@ -123,9 +146,11 @@
     }
   }
 
-  async function doStash() {
-    const msg = prompt('Optional stash message:');
-    if (msg === null) return;
+  function doStash() {
+    stashModalOpen = true;
+  }
+
+  async function confirmStash(msg: string) {
     try {
       await api.stashPush(repo, msg || undefined, true);
       selected = null;
@@ -296,16 +321,41 @@
 
     <!-- Commit Composer -->
     <div class="p-3 border-t border-border-subtle bg-surface-2/50 space-y-2.5">
-      <div class="flex flex-wrap gap-1">
-        {#each ['feat: ', 'fix: ', 'refactor: ', 'docs: ', 'chore: '] as prefix}
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex flex-wrap gap-1">
+          {#each ['feat: ', 'fix: ', 'refactor: ', 'docs: '] as prefix}
+            <button
+              type="button"
+              onclick={() => (commitMessage = prefix + commitMessage.replace(/^(feat|fix|refactor|docs|chore):\s*/, ''))}
+              class="px-1.5 py-0.5 rounded-md bg-surface-1 border border-border-subtle text-[10px] font-mono text-text-2 hover:text-accent hover:border-accent/40"
+            >
+              {prefix.trim()}
+            </button>
+          {/each}
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <select
+            aria-label="Commit message draft engine"
+            bind:value={draftEngine}
+            class="px-1.5 py-0.5 rounded-md bg-surface-1 border border-border-subtle text-[10px] text-text-2"
+          >
+            <option value="smart_local">Smart</option>
+            <option value="ollama">Ollama</option>
+            <option value="open_ai_compatible">OpenAI</option>
+            <option value="gemini">Gemini</option>
+            <option value="anthropic">Claude</option>
+          </select>
           <button
             type="button"
-            onclick={() => (commitMessage = prefix + commitMessage.replace(/^(feat|fix|refactor|docs|chore):\s*/, ''))}
-            class="px-1.5 py-0.5 rounded-md bg-surface-1 border border-border-subtle text-[10px] font-mono text-text-2 hover:text-accent hover:border-accent/40"
+            onclick={draftCommitMsg}
+            disabled={drafting || (status?.staged.length ?? 0) === 0}
+            title="Generate Conventional Commit message from staged diff"
+            class="px-2 py-0.5 rounded-md bg-accent-2/15 text-accent-2 hover:bg-accent-2/25 disabled:opacity-40 text-[10px] font-semibold flex items-center gap-1 transition-colors"
           >
-            {prefix.trim()}
+            {#if drafting}<Loader2 class="w-3 h-3 animate-spin" />{:else}<Sparkles class="w-3 h-3" />{/if}
+            Draft
           </button>
-        {/each}
+        </div>
       </div>
       <textarea
         bind:value={commitMessage}
@@ -418,6 +468,7 @@
         newRef={selected.group === 'staged' ? 'INDEX' : 'WORKTREE'}
         stagingMode={selected.group === 'unstaged' ? 'unstaged' : selected.group === 'staged' ? 'staged' : null}
         onStagingChanged={onRepoMutated}
+        {onOpenFileHistory}
       />
     {:else}
       <div class="flex flex-col items-center justify-center h-full text-text-3 text-xs gap-2">
@@ -427,3 +478,13 @@
     {/if}
   </div>
 </div>
+
+<InputActionModal
+  open={stashModalOpen}
+  title="Stash Working Tree Changes"
+  label="Stash Description"
+  placeholder="WIP: refactor parser"
+  confirmLabel="Stash Changes"
+  onClose={() => (stashModalOpen = false)}
+  onConfirm={confirmStash}
+/>

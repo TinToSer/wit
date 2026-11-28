@@ -13,8 +13,11 @@
     Plus,
     Loader2,
     MoveHorizontal,
+    History,
+    Code2,
   } from 'lucide-svelte';
   import { api } from '../api';
+  import { tokenizeLine, syntaxClass } from '../highlight';
   import type { ComparatorOutput, DiffLine, FileDiff, MatchedPlugin } from '../types';
 
   interface Props {
@@ -25,9 +28,12 @@
     newRef: string;
     stagingMode?: 'unstaged' | 'staged' | null;
     onStagingChanged?: () => void;
+    onOpenFileHistory?: (path: string) => void;
   }
 
-  let { repo, path, oldPath = null, oldRef, newRef, stagingMode = null, onStagingChanged }: Props = $props();
+  let { repo, path, oldPath = null, oldRef, newRef, stagingMode = null, onStagingChanged, onOpenFileHistory }: Props = $props();
+
+  let syntaxEnabled = $state(true);
 
   let matchedPlugins = $state<MatchedPlugin[]>([]);
   let activePluginId = $state<string>('builtin.text-diff');
@@ -379,6 +385,16 @@
       </div>
 
       {#if activePluginId === 'builtin.text-diff'}
+        <button
+          type="button"
+          onclick={() => (syntaxEnabled = !syntaxEnabled)}
+          title="Toggle syntax highlighting"
+          class="px-2 py-1 rounded-lg border text-[11px] flex items-center gap-1 transition-colors {syntaxEnabled
+            ? 'bg-accent/14 border-accent/35 text-accent'
+            : 'bg-surface-2 border-border-subtle text-text-2 hover:text-text-1'}"
+        >
+          <Code2 class="w-3 h-3" /> Syntax
+        </button>
         <div class="flex rounded-lg bg-surface-2 border border-border-subtle p-0.5">
           <button
             onclick={() => (viewLayout = 'unified')}
@@ -397,6 +413,16 @@
             <Columns2 class="w-3 h-3" /> Split
           </button>
         </div>
+      {/if}
+      {#if onOpenFileHistory}
+        <button
+          type="button"
+          onclick={() => onOpenFileHistory(path)}
+          title="View file history timeline"
+          class="px-2 py-1 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border-subtle text-[11px] text-text-2 hover:text-accent flex items-center gap-1 transition-colors"
+        >
+          <History class="w-3 h-3" /> History
+        </button>
       {/if}
     </div>
   </div>
@@ -495,7 +521,7 @@
                         : 'text-text-3'}">
                       {line.kind === 'add' ? '+' : line.kind === 'delete' ? '-' : ' '}
                     </span>
-                    <pre class="flex-1 whitespace-pre-wrap break-all pr-3 m-0">{#each renderWordSpans(line.content, line.word_spans) as seg}{#if seg.changed}<span class={line.kind === 'add' ? 'wit-diff-add-hl' : 'wit-diff-del-hl'}>{seg.text}</span>{:else}{seg.text}{/if}{/each}</pre>
+                    <pre class="flex-1 whitespace-pre-wrap break-all pr-3 m-0">{#each renderWordSpans(line.content, line.word_spans) as seg}{#if seg.changed}<span class={line.kind === 'add' ? 'wit-diff-add-hl' : 'wit-diff-del-hl'}>{seg.text}</span>{:else if syntaxEnabled}{#each tokenizeLine(seg.text, path) as tok}<span class={syntaxClass(tok.kind)}>{tok.text}</span>{/each}{:else}{seg.text}{/if}{/each}</pre>
                   </div>
                 {/each}
               </div>
@@ -515,7 +541,7 @@
                       <span class="w-10 shrink-0 text-right pr-2 text-text-3 text-[11px] select-none border-r border-border-subtle/50">
                         {row.left?.old_line ?? ''}
                       </span>
-                      <pre class="flex-1 whitespace-pre-wrap break-all px-2 m-0 min-h-[20px]">{#if row.left}{#each renderWordSpans(row.left.content, row.left.word_spans) as seg}{#if seg.changed}<span class="wit-diff-del-hl">{seg.text}</span>{:else}{seg.text}{/if}{/each}{/if}</pre>
+                      <pre class="flex-1 whitespace-pre-wrap break-all px-2 m-0 min-h-[20px]">{#if row.left}{#each renderWordSpans(row.left.content, row.left.word_spans) as seg}{#if seg.changed}<span class="wit-diff-del-hl">{seg.text}</span>{:else if syntaxEnabled}{#each tokenizeLine(seg.text, path) as tok}<span class={syntaxClass(tok.kind)}>{tok.text}</span>{/each}{:else}{seg.text}{/if}{/each}{/if}</pre>
                     </div>
                     <div
                       class="flex min-w-0 {row.right?.kind === 'add'
@@ -527,7 +553,7 @@
                       <span class="w-10 shrink-0 text-right pr-2 text-text-3 text-[11px] select-none border-r border-border-subtle/50">
                         {row.right?.new_line ?? ''}
                       </span>
-                      <pre class="flex-1 whitespace-pre-wrap break-all px-2 m-0 min-h-[20px]">{#if row.right}{#each renderWordSpans(row.right.content, row.right.word_spans) as seg}{#if seg.changed}<span class="wit-diff-add-hl">{seg.text}</span>{:else}{seg.text}{/if}{/each}{/if}</pre>
+                      <pre class="flex-1 whitespace-pre-wrap break-all px-2 m-0 min-h-[20px]">{#if row.right}{#each renderWordSpans(row.right.content, row.right.word_spans) as seg}{#if seg.changed}<span class="wit-diff-add-hl">{seg.text}</span>{:else if syntaxEnabled}{#each tokenizeLine(seg.text, path) as tok}<span class={syntaxClass(tok.kind)}>{tok.text}</span>{/each}{:else}{seg.text}{/if}{/each}{/if}</pre>
                     </div>
                   </div>
                 {/each}

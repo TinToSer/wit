@@ -502,10 +502,73 @@ export interface SystemStats {
   uptime_secs: number;
 }
 
+export interface RefComparison {
+  base: string;
+  head: string;
+  ahead_commits: CommitNode[];
+  behind_commits: CommitNode[];
+  files: CommitFileChange[];
+  stats: DiffStats;
+}
+
+export interface DayActivity {
+  date: string;
+  count: number;
+}
+
+export interface ContributorStat {
+  name: string;
+  email: string;
+  commits: number;
+  last_commit_time: number;
+  first_commit_time: number;
+}
+
+export interface FileChurn {
+  path: string;
+  touches: number;
+}
+
+export interface LanguageStat {
+  language: string;
+  files: number;
+  percent: number;
+}
+
+export interface RepoInsights {
+  total_commits: number;
+  total_contributors: number;
+  total_files: number;
+  heatmap: DayActivity[];
+  weekday_counts: number[];
+  hour_counts: number[];
+  contributors: ContributorStat[];
+  file_churn: FileChurn[];
+  languages: LanguageStat[];
+}
+
+export interface GitExecResult {
+  command: string;
+  stdout: string;
+  stderr: string;
+  exit_code: number;
+  duration_ms: number;
+}
+
+export interface GitCommandLogEvent {
+  command: string;
+  repo_path: string;
+  duration_ms: number;
+  success: boolean;
+  summary: string;
+  timestamp: number;
+}
+
 export type LiveEvent =
   | { event: 'repo_changed'; repo_path: string; reason: string }
   | ({ event: 'clone_progress' } & CloneProgress)
   | ({ event: 'automation_run_updated' } & RuleRunRecord)
   | ({ event: 'ai_annotation_created' } & AiAnnotation)
   | { event: 'notification'; title: string; body: string; severity: string; repo_path: string }
-  | ({ event: 'system_stats' } & SystemStats);
+  | ({ event: 'system_stats' } & SystemStats)
+  | ({ event: 'git_command_log' } & GitCommandLogEvent);

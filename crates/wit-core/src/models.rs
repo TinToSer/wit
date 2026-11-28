@@ -371,3 +371,63 @@ pub struct BlobPayload {
     pub magic_hex: String,
     pub bytes: Vec<u8>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RefComparison {
+    pub base: String,
+    pub head: String,
+    pub ahead_commits: Vec<CommitNode>,
+    pub behind_commits: Vec<CommitNode>,
+    pub files: Vec<CommitFileChange>,
+    pub stats: DiffStats,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DayActivity {
+    pub date: String, // YYYY-MM-DD
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ContributorStat {
+    pub name: String,
+    pub email: String,
+    pub commits: usize,
+    pub last_commit_time: i64,
+    pub first_commit_time: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileChurn {
+    pub path: String,
+    pub touches: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LanguageStat {
+    pub language: String,
+    pub files: usize,
+    pub percent: f32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RepoInsights {
+    pub total_commits: usize,
+    pub total_contributors: usize,
+    pub total_files: usize,
+    pub heatmap: Vec<DayActivity>,
+    pub weekday_counts: [usize; 7], // Sun..Sat
+    pub hour_counts: [usize; 24],
+    pub contributors: Vec<ContributorStat>,
+    pub file_churn: Vec<FileChurn>,
+    pub languages: Vec<LanguageStat>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitExecResult {
+    pub command: String,
+    pub stdout: String,
+    pub stderr: String,
+    pub exit_code: i32,
+    pub duration_ms: u64,
+}

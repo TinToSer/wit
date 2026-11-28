@@ -145,3 +145,91 @@ async fn test_full_git_lifecycle_and_clone_modes() {
     assert!(tree_info.is_partial_clone);
     assert_eq!(tree_info.partial_filter.as_deref(), Some("blob:none"));
 }
+
+#[tokio::test]
+async fn test_v02_compare_history_insights_patch_exec_and_traversal_guard() {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo_dir = tmp.path().join("repo");
+    let engine = GitEngine::new();
+
+    engine.init_repo(&repo_dir, Some("main")).await.unwrap();
+    engine
+        .run_git(&repo_dir, &["config", "user.name", "Wit Tester"])
+        .await
+        .unwrap();
+    engine
+        .run_git(&repo_dir, &["config", "user.email", "tester@wit.dev"])
+        .await
+        .unwrap();
+
+    tokio::fs::create_dir_all(repo_dir.join("src")).await.unwrap();
+    tokio::fs::write(repo_dir.join("src/main.rs"), "fn main() {\n    println!(\"v1\");\n}\n")
+        .await
+        .unwrap();
+    engine.stage_files(&repo_dir, &[]).await.unwrap();
+    let sha1 = engine
+        .commit(&repo_dir, "feat: add main.rs", false, false, false)
+        .await
+        .unwrap();
+
+    tokio::fs::write(
+        repo_dir.join("src/main.rs"),
+        "fn main() {\n    println!(\"v2\");\n    println!(\"more\");\n}\n",
+    )
+    .await
+    .unwrap();
+    tokio::fs::write(repo_dir.join("README.md"), "# Wit Test\n")
+        .await
+        .unwrap();
+    engine.stage_files(&repo_dir, &[]).await.unwrap();
+    let sha2 = engine
+        .commit(&repo_dir, "feat: upgrade main and docs", false, false, false)
+        .await
+        .unwrap();
+
+    // Compare two refs
+    let cmp = engine.compare_refs(&repo_dir, &sha1, &sha2).await.unwrap();
+    assert_eq!(cmp.ahead_commits.len(), 1);
+    assert_eq!(cmp.behind_commits.len(), 0);
+    assert_eq!(cmp.files.len(), 2);
+    assert!(cmp.stats.additions >= 2);
+
+    // File history time-travel
+    let hist = engine.file_history(&repo_dir, "src/main.rs", 20).await.unwrap();
+    assert_eq!(hist.len(), 2);
+    assert_eq!(hist[0].sha, sha2);
+    assert_eq!(hist[1].sha, sha1);
+
+    // Repository insights & pulse
+    let insights = engine.repo_insights(&repo_dir).await.unwrap();
+    assert_eq!(insights.total_commits, 2);
+    assert_eq!(insights.total_contributors, 1);
+    assert_eq!(insights.total_files, 2);
+    assert!(!insights.heatmap.is_empty());
+    assert_eq!(insights.file_churn[0].path, "src/main.rs");
+    assert_eq!(insights.file_churn[0].touches, 2);
+    assert!(insights.languages.iter().any(|l| l.language == "Rust"));
+
+    // Patch export (single commit + range)
+    let single_patch = engine.export_patch(&repo_dir, &sha2, None).await.unwrap();
+    assert!(single_patch.contains("feat: upgrade main and docs"));
+    assert!(single_patch.contains("+    println!(\"v2\");"));
+    let range_patch = engine.export_patch(&repo_dir, &sha2, Some(&sha1)).await.unwrap();
+    assert!(range_patch.contains("diff --git a/src/main.rs b/src/main.rs"));
+
+    // Safe console exec (no shell)
+    let exec_res = engine
+        .exec_safe_git(&repo_dir, &["status".into(), "-sb".into()])
+        .await
+        .unwrap();
+    assert_eq!(exec_res.exit_code, 0);
+    assert!(exec_res.stdout.contains("## main"));
+
+    // Path traversal guard must reject escaping repo root
+    let err_blob = engine.read_blob(&repo_dir, "WORKTREE", "../outside.txt").await;
+    assert!(err_blob.is_err());
+    let err_discard = engine
+        .discard_files(&repo_dir, &["../../etc/passwd".into()], true)
+        .await;
+    assert!(err_discard.is_err());
+}

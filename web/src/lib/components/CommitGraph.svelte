@@ -14,11 +14,17 @@
     Filter,
     Loader2,
     FolderSearch,
+    History,
+    GitCompareArrows,
+    Download,
+    CheckCircle2,
+    AlertTriangle,
   } from 'lucide-svelte';
   import { api } from '../api';
   import ComparatorHost from './ComparatorHost.svelte';
   import SplitHandle from './SplitHandle.svelte';
   import FileBrowserModal from './FileBrowserModal.svelte';
+  import InputActionModal from './InputActionModal.svelte';
   import type { AiAnnotation, BranchInfo, CommitDetail, CommitNode } from '../types';
 
   interface Props {
@@ -29,9 +35,21 @@
     onRepoMutated: () => void;
     onToast: (msg: string, tone?: 'info' | 'ok' | 'err') => void;
     onOpenRebase: (baseSha: string, commits: CommitNode[]) => void;
+    onOpenFileHistory?: (path: string) => void;
+    onCompareRef?: (base: string, head: string) => void;
   }
 
-  let { repo, branches, annotations, refreshSeq, onRepoMutated, onToast, onOpenRebase }: Props = $props();
+  let {
+    repo,
+    branches,
+    annotations,
+    refreshSeq,
+    onRepoMutated,
+    onToast,
+    onOpenRebase,
+    onOpenFileHistory,
+    onCompareRef,
+  }: Props = $props();
 
   const ROW_H = 38;
   const LANE_W = 16;
@@ -75,6 +93,28 @@
   let detail = $state<CommitDetail | null>(null);
   let selectedFile = $state<{ path: string; old_path: string | null } | null>(null);
   let detailLoading = $state(false);
+
+  // Right-click context menu state
+  let ctxMenu = $state<{ x: number; y: number; commit: CommitNode } | null>(null);
+
+  // InputActionModal state (replaces window.prompt for branch / tag)
+  let inputModal = $state<{
+    open: boolean;
+    kind: 'branch' | 'tag';
+    sha: string;
+    title: string;
+    label: string;
+    placeholder: string;
+    confirmLabel: string;
+  }>({
+    open: false,
+    kind: 'branch',
+    sha: '',
+    title: '',
+    label: '',
+    placeholder: '',
+    confirmLabel: 'Create',
+  });
 
   // Quick AI review popover state
   let aiReviewing = $state(false);
@@ -152,6 +192,34 @@
     } finally {
       detailLoading = false;
     }
+  }
+
+  function stepCommit(delta: number) {
+    if (commits.length === 0) return;
+    const curIdx = selectedSha ? commits.findIndex((c) => c.sha === selectedSha) : -1;
+    const nextIdx = Math.max(0, Math.min(commits.length - 1, curIdx < 0 ? 0 : curIdx + delta));
+    const target = commits[nextIdx];
+    if (!target || target.sha === selectedSha) return;
+    selectCommit(target.sha);
+    if (scrollEl) {
+      const rowTop = nextIdx * ROW_H;
+      const rowBot = rowTop + ROW_H;
+      if (rowTop < scrollEl.scrollTop) {
+        scrollEl.scrollTop = rowTop;
+      } else if (rowBot > scrollEl.scrollTop + scrollEl.clientHeight) {
+        scrollEl.scrollTop = rowBot - scrollEl.clientHeight;
+      }
+    }
+  }
+
+  function openContextMenu(e: MouseEvent, commit: CommitNode) {
+    e.preventDefault();
+    selectCommit(commit.sha);
+    const menuW = 228;
+    const menuH = 380;
+    const x = Math.min(e.clientX, Math.max(8, window.innerWidth - menuW - 8));
+    const y = Math.min(e.clientY, Math.max(8, window.innerHeight - menuH - 8));
+    ctxMenu = { x, y, commit };
   }
 
   function drawCanvas() {
@@ -250,6 +318,38 @@
     return () => obs.disconnect();
   });
 
+  // Keyboard navigation (j/k, ArrowDown/ArrowUp) & dismiss context menu on Escape / outside click
+  $effect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        ctxMenu = null;
+        showAiMenu = false;
+        return;
+      }
+      if (inputModal.open || aiCliPickerOpen) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      if (e.key === 'j' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        stepCommit(1);
+      } else if (e.key === 'k' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        stepCommit(-1);
+      }
+    };
+    const onClick = () => {
+      ctxMenu = null;
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('click', onClick);
+    };
+  });
+
   function formatRelTime(ts: number) {
     const diff = Math.max(0, Math.floor(Date.now() / 1000) - ts);
     if (diff < 60) return `${diff}s ago`;
@@ -259,7 +359,72 @@
     return new Date(ts * 1000).toLocaleDateString();
   }
 
-  async function runQuickAction(action: 'checkout' | 'cherry-pick' | 'revert' | 'reset-mixed' | 'reset-soft' | 'branch' | 'tag', sha: string) {
+  function promptInputAction(kind: 'branch' | 'tag', sha: string) {
+    ctxMenu = null;
+    if (kind === 'branch') {
+      inputModal = {
+        open: true,
+        kind: 'branch',
+        sha,
+        title: `Create Branch at ${sha.slice(0, 7)}`,
+        label: 'New branch name (will switch to it immediately)',
+        placeholder: 'feat/my-branch',
+        confirmLabel: 'Create & Checkout',
+      };
+    } else {
+      inputModal = {
+        open: true,
+        kind: 'tag',
+        sha,
+        title: `Create Tag at ${sha.slice(0, 7)}`,
+        label: 'Tag name',
+        placeholder: 'v0.2.0',
+        confirmLabel: 'Create Tag',
+      };
+    }
+  }
+
+  async function handleInputConfirm(name: string) {
+    try {
+      if (inputModal.kind === 'branch') {
+        await api.createBranch(repo, name, inputModal.sha, true);
+        onToast(`Created & switched to ${name}`, 'ok');
+      } else {
+        await api.createTag(repo, name, inputModal.sha);
+        onToast(`Created tag ${name}`, 'ok');
+      }
+      onRepoMutated();
+    } catch (e: unknown) {
+      onToast(e instanceof Error ? e.message : String(e), 'err');
+    }
+  }
+
+  async function exportCommitPatch(sha: string) {
+    ctxMenu = null;
+    try {
+      const res = await api.exportPatch(repo, sha);
+      const blob = new Blob([res.patch], { type: 'text/x-patch;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${sha.slice(0, 7)}.patch`;
+      a.click();
+      URL.revokeObjectURL(url);
+      onToast(`Exported ${a.download}`, 'ok');
+    } catch (e: unknown) {
+      onToast(e instanceof Error ? e.message : String(e), 'err');
+    }
+  }
+
+  async function runQuickAction(
+    action: 'checkout' | 'cherry-pick' | 'revert' | 'reset-soft' | 'reset-mixed' | 'reset-hard' | 'branch' | 'tag',
+    sha: string
+  ) {
+    ctxMenu = null;
+    if (action === 'branch' || action === 'tag') {
+      promptInputAction(action, sha);
+      return;
+    }
     try {
       if (action === 'checkout') {
         await api.checkout(repo, sha);
@@ -270,19 +435,10 @@
       } else if (action === 'revert') {
         await api.revert(repo, sha);
         onToast(`Reverted ${sha.slice(0, 7)}`, 'ok');
-      } else if (action === 'reset-soft' || action === 'reset-mixed') {
-        await api.reset(repo, sha, action === 'reset-soft' ? 'soft' : 'mixed');
-        onToast(`Reset to ${sha.slice(0, 7)}`, 'ok');
-      } else if (action === 'branch') {
-        const name = prompt('New branch name:');
-        if (!name) return;
-        await api.createBranch(repo, name, sha, true);
-        onToast(`Created & switched to ${name}`, 'ok');
-      } else if (action === 'tag') {
-        const name = prompt('Tag name (e.g. v1.0.0):');
-        if (!name) return;
-        await api.createTag(repo, name, sha);
-        onToast(`Created tag ${name}`, 'ok');
+      } else if (action === 'reset-soft' || action === 'reset-mixed' || action === 'reset-hard') {
+        const mode = action === 'reset-soft' ? 'soft' : action === 'reset-hard' ? 'hard' : 'mixed';
+        await api.reset(repo, sha, mode);
+        onToast(`Reset (${mode}) to ${sha.slice(0, 7)}`, 'ok');
       }
       onRepoMutated();
     } catch (e: unknown) {
@@ -326,7 +482,7 @@
             type="text"
             bind:value={search}
             onkeydown={(e) => e.key === 'Enter' && loadGraph(false)}
-            placeholder="Search commits (Enter)..."
+            placeholder="Search commits (Enter) · j/k nav..."
             class="flex-1 bg-transparent text-xs text-text-1 placeholder:text-text-3 focus:outline-none"
           />
         </div>
@@ -402,6 +558,7 @@
           <button
             type="button"
             onclick={() => selectCommit(commit.sha)}
+            oncontextmenu={(e) => openContextMenu(e, commit)}
             style="transform: translateY({rowIdx * ROW_H}px); height: {ROW_H}px; padding-left: {graphWidth + 4}px;"
             class="absolute top-0 left-0 right-0 w-full text-left flex items-center gap-2 pr-3 cursor-pointer border-b border-border-subtle/50 transition-colors {isSelected
               ? 'bg-accent/14'
@@ -433,7 +590,7 @@
             <span class="flex-1 truncate text-xs font-medium text-text-1">{commit.subject}</span>
             <span class="shrink-0 font-mono text-[11px] text-text-3">{commit.short_sha}</span>
             <span class="shrink-0 text-[11px] text-text-3 hidden xl:inline w-24 truncate text-right">{commit.author_name}</span>
-            <span class="shrink-0 text-[10px] text-text-3 w-14 text-right">{formatRelTime(commit.author_time)}</span>
+            <span class="shrink-0 text-[10px] text-text-3 w-14 text-right tabular-nums">{formatRelTime(commit.author_time)}</span>
           </button>
         {/each}
       </div>
@@ -489,6 +646,22 @@
               class="p-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 transition-colors"
             >
               <Tag class="w-3.5 h-3.5" />
+            </button>
+            {#if onCompareRef}
+              <button
+                onclick={() => onCompareRef(c.sha, 'HEAD')}
+                title="Compare this commit against HEAD"
+                class="p-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-accent transition-colors"
+              >
+                <GitCompareArrows class="w-3.5 h-3.5" />
+              </button>
+            {/if}
+            <button
+              onclick={() => exportCommitPatch(c.sha)}
+              title="Export commit as .patch"
+              class="p-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 transition-colors"
+            >
+              <Download class="w-3.5 h-3.5" />
             </button>
             <button
               onclick={() => runQuickAction('cherry-pick', c.sha)}
@@ -582,9 +755,9 @@
             {c.short_sha} <Copy class="w-3 h-3" />
           </button>
           <span>{new Date(c.author_time * 1000).toLocaleString()}</span>
-          <span class="text-emerald-600 dark:text-emerald-400 font-mono">+{detail.stats.additions}</span>
-          <span class="text-red-600 dark:text-red-400 font-mono">-{detail.stats.deletions}</span>
-          <span>{detail.files.length} file(s)</span>
+          <span class="text-ok font-mono tabular-nums">+{detail.stats.additions}</span>
+          <span class="text-err font-mono tabular-nums">-{detail.stats.deletions}</span>
+          <span class="tabular-nums">{detail.files.length} file(s)</span>
         </div>
 
         {#if commitNotes.length > 0}
@@ -612,24 +785,39 @@
             Changed Files ({detail.files.length})
           </div>
           {#each detail.files as f}
-            <button
-              onclick={() => (selectedFile = { path: f.path, old_path: f.old_path })}
-              class="w-full text-left px-3 py-2 flex items-center gap-2 text-xs border-b border-border-subtle/40 transition-colors {selectedFile?.path === f.path
+            <div
+              class="group flex items-center border-b border-border-subtle/40 transition-colors {selectedFile?.path === f.path
                 ? 'bg-accent/15 text-accent'
                 : 'text-text-2 hover:bg-surface-2 hover:text-text-1'}"
             >
-              <span
-                class="w-4 text-center font-mono text-[10px] font-bold shrink-0 {f.status === 'added'
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : f.status === 'deleted'
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-amber-600 dark:text-amber-400'}"
+              <button
+                type="button"
+                onclick={() => (selectedFile = { path: f.path, old_path: f.old_path })}
+                class="flex-1 min-w-0 text-left px-3 py-2 flex items-center gap-2 text-xs"
               >
-                {f.status[0].toUpperCase()}
-              </span>
-              <span class="truncate flex-1 font-mono text-[11px]" title={f.path}>{f.path}</span>
-              <ChevronRight class="w-3 h-3 opacity-40 shrink-0" />
-            </button>
+                <span
+                  class="w-4 text-center font-mono text-[10px] font-bold shrink-0 {f.status === 'added'
+                    ? 'text-ok'
+                    : f.status === 'deleted'
+                      ? 'text-err'
+                      : 'text-warn'}"
+                >
+                  {f.status[0].toUpperCase()}
+                </span>
+                <span class="truncate flex-1 font-mono text-[11px]" title={f.path}>{f.path}</span>
+              </button>
+              {#if onOpenFileHistory}
+                <button
+                  type="button"
+                  onclick={() => onOpenFileHistory(f.path)}
+                  title="File history time-travel"
+                  class="opacity-0 group-hover:opacity-100 p-1.5 mr-1 rounded hover:bg-surface-3 text-text-3 hover:text-accent transition-opacity shrink-0"
+                >
+                  <History class="w-3 h-3" />
+                </button>
+              {/if}
+              <ChevronRight class="w-3 h-3 mr-2 opacity-40 shrink-0" />
+            </div>
           {/each}
         </div>
 
@@ -650,6 +838,7 @@
               oldPath={selectedFile.old_path}
               oldRef={c.parents[0] ?? 'EMPTY'}
               newRef={c.sha}
+              {onOpenFileHistory}
             />
           {:else}
             <div class="flex items-center justify-center h-full text-xs text-text-3">
@@ -665,6 +854,163 @@
     {/if}
   </div>
 </div>
+
+<!-- Right-Click Commit Context Menu -->
+{#if ctxMenu}
+  {@const mc = ctxMenu.commit}
+  <div
+    role="menu"
+    style="left: {ctxMenu.x}px; top: {ctxMenu.y}px;"
+    class="fixed z-50 w-56 rounded-xl bg-surface-1/98 wit-glass border border-border-strong shadow-2xl py-1.5 text-xs text-text-1"
+  >
+    <div class="px-3 py-1 border-b border-border-subtle mb-1">
+      <div class="font-mono text-[10px] text-accent font-semibold">{mc.short_sha}</div>
+      <div class="text-[11px] text-text-2 truncate">{mc.subject}</div>
+    </div>
+
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => runQuickAction('checkout', mc.sha)}
+      class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2"
+    >
+      <CheckCircle2 class="w-3.5 h-3.5 text-ok" /> Checkout Commit
+    </button>
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => runQuickAction('branch', mc.sha)}
+      class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2"
+    >
+      <GitBranch class="w-3.5 h-3.5 text-accent" /> Create Branch Here…
+    </button>
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => runQuickAction('tag', mc.sha)}
+      class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2"
+    >
+      <Tag class="w-3.5 h-3.5 text-warn" /> Create Tag Here…
+    </button>
+
+    {#if onCompareRef}
+      <button
+        role="menuitem"
+        type="button"
+        onclick={() => {
+          ctxMenu = null;
+          onCompareRef(mc.sha, 'HEAD');
+        }}
+        class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2"
+      >
+        <GitCompareArrows class="w-3.5 h-3.5 text-accent-2" /> Compare vs HEAD
+      </button>
+    {/if}
+
+    <div class="my-1 border-t border-border-subtle"></div>
+
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => runQuickAction('cherry-pick', mc.sha)}
+      class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2"
+    >
+      <GitMerge class="w-3.5 h-3.5 text-text-2" /> Cherry-Pick
+    </button>
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => runQuickAction('revert', mc.sha)}
+      class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2"
+    >
+      <RotateCcw class="w-3.5 h-3.5 text-text-2" /> Revert Commit
+    </button>
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => {
+        ctxMenu = null;
+        const idx = commits.findIndex((x) => x.sha === mc.sha);
+        if (idx >= 0) onOpenRebase(mc.parents[0] ?? mc.sha, commits.slice(0, idx + 1));
+      }}
+      class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2"
+    >
+      <Layers class="w-3.5 h-3.5 text-text-2" /> Interactive Rebase…
+    </button>
+
+    <div class="my-1 border-t border-border-subtle"></div>
+
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => runQuickAction('reset-soft', mc.sha)}
+      class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2 text-warn"
+    >
+      <AlertTriangle class="w-3.5 h-3.5" /> Reset Soft to Here
+    </button>
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => runQuickAction('reset-mixed', mc.sha)}
+      class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2 text-warn"
+    >
+      <AlertTriangle class="w-3.5 h-3.5" /> Reset Mixed to Here
+    </button>
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => runQuickAction('reset-hard', mc.sha)}
+      class="w-full px-3 py-1.5 text-left hover:bg-red-500/15 flex items-center gap-2 text-err"
+    >
+      <AlertTriangle class="w-3.5 h-3.5" /> Reset Hard to Here
+    </button>
+
+    <div class="my-1 border-t border-border-subtle"></div>
+
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => exportCommitPatch(mc.sha)}
+      class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2"
+    >
+      <Download class="w-3.5 h-3.5 text-text-2" /> Export as .patch
+    </button>
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => {
+        ctxMenu = null;
+        navigator.clipboard.writeText(mc.sha);
+        onToast(`Copied SHA ${mc.short_sha}`, 'info');
+      }}
+      class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2"
+    >
+      <Copy class="w-3.5 h-3.5 text-text-2" /> Copy Full SHA
+    </button>
+    <button
+      role="menuitem"
+      type="button"
+      onclick={() => {
+        ctxMenu = null;
+        navigator.clipboard.writeText(mc.subject);
+        onToast('Copied commit subject', 'info');
+      }}
+      class="w-full px-3 py-1.5 text-left hover:bg-surface-2 flex items-center gap-2"
+    >
+      <Copy class="w-3.5 h-3.5 text-text-2" /> Copy Subject
+    </button>
+  </div>
+{/if}
+
+<InputActionModal
+  open={inputModal.open}
+  title={inputModal.title}
+  label={inputModal.label}
+  placeholder={inputModal.placeholder}
+  confirmLabel={inputModal.confirmLabel}
+  onClose={() => (inputModal = { ...inputModal, open: false })}
+  onConfirm={handleInputConfirm}
+/>
 
 <FileBrowserModal
   open={aiCliPickerOpen}

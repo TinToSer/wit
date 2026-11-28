@@ -6,7 +6,7 @@ pub mod plugins;
 use crate::state::AppState;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
-use axum::http::{HeaderValue, StatusCode, Uri, header};
+use axum::http::{HeaderValue, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -14,7 +14,7 @@ use futures_util::{SinkExt, StreamExt};
 use rust_embed::RustEmbed;
 use serde_json::json;
 use tower_http::compression::CompressionLayer;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 
 #[derive(RustEmbed)]
 #[folder = "../../web/dist"]
@@ -29,11 +29,27 @@ pub fn build_router(state: AppState) -> Router {
         .merge(plugins::router())
         .merge(automation::router());
 
+    // Restrict cross-origin requests strictly to local loopback dev/UI origins
+    let cors = CorsLayer::new()
+        .allow_origin(AllowOrigin::predicate(|origin, _| {
+            origin
+                .to_str()
+                .map(|s| {
+                    s.starts_with("http://127.0.0.1")
+                        || s.starts_with("http://localhost")
+                        || s.starts_with("https://127.0.0.1")
+                        || s.starts_with("https://localhost")
+                })
+                .unwrap_or(false)
+        }))
+        .allow_methods([Method::GET, Method::POST, Method::DELETE, Method::OPTIONS])
+        .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION]);
+
     Router::new()
         .nest("/api", api)
         .fallback(static_handler)
         .layer(CompressionLayer::new())
-        .layer(CorsLayer::permissive())
+        .layer(cors)
         .with_state(state)
 }
 

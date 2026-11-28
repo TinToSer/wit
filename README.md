@@ -66,10 +66,11 @@ Clone massive monorepos in **seconds** instead of waiting for gigabytes of histo
 - **Full Data**: Complete offline clone with live WebSocket streaming progress (enumerating, counting, compressing, receiving, resolving deltas).
 
 ### 2. 🧬 Complete Git Workbench — Zero Compromises
-- **High-DPI Canvas Commit Graph**: Virtualized scrolling handles 100k+ commits smoothly with colored Bezier lanes, ref pills, inline AI badges, and instant search by message, author, branch, path, or diff regex (`-G`).
-- **Precision Staging**: Stage, unstage, or discard entire files, individual hunks, or **specific selected lines** with `imara-diff` Histogram + word-level token highlights.
-- **3-Way Merge Conflict Resolver**: Visual `Base` / `Ours` / `Theirs` panes with one-click accept & live editable output.
-- **Power Tools Built In**: Visual **Interactive Rebase** (`pick`, `squash`, `fixup`, `drop`, reorder), **Reflog Time-Travel**, **Tree & Blame Explorer** (works even on Tree-Only clones!), **Worktrees**, **Submodules**, **Stashes**, **Tags**, **Git Bisect Wizard**, and **`Ctrl+K` Command Palette**.
+- **Multi-Repo Tab Bar & High-DPI Canvas Commit Graph**: Switch between repositories in persisted tabs; scroll 100k+ commits smoothly with colored Bezier lanes, right-click commit context menus, `j`/`k` keyboard navigation, ref pills, inline AI badges, and instant search by message, author, branch, path, or diff regex (`-G`).
+- **Precision Staging + 1-Click AI / Smart Commit Drafting**: Stage, unstage, or discard entire files, individual hunks, or **specific selected lines** with `imara-diff` Histogram + word-level highlights + zero-dependency syntax highlighting. Draft conventional commit messages in one click locally offline or via Ollama/OpenAI/Gemini/Claude.
+- **Compare Any Two Refs + `.patch` Export & File History Time-Travel**: Diff any branch, tag, or SHA against any other ref with ahead/behind logs and 1-click `.patch` export; open `git log --follow` File History Time-Travel from any diff, blame, or churn hotspot.
+- **Repository Insights & Pulse Analytics**: 52-week contribution heatmap, contributor leaderboard, weekday/24h commit rhythm, language breakdown, and file churn hotspots — rendered in pure zero-dependency SVG.
+- **3-Way Merge Conflict Resolver & Slide-Up Safe Git Console (`Ctrl+\``)**: Visual `Base` / `Ours` / `Theirs` conflict resolution, visual **Interactive Rebase**, **Reflog Time-Travel**, **Tree & Blame Explorer** (syntax highlighted!), **Worktrees**, **Submodules**, **Stashes**, **Tags**, **Git Bisect Wizard**, **`Ctrl+K` Command Palette**, and a zero-shell-injection **Safe Git Console** drawer.
 
 ### 3. 🧩 Multi-Tier File Comparator Plugin System
 Never stare at *"Binary files differ"* again. `wit` automatically ranks and picks the best comparator by **magic bytes**, **glob**, **extension**, or **MIME type** — and lets you switch comparators on the fly:
@@ -185,8 +186,9 @@ cd web && npm run dev
 - [x] High-DPI virtualized Canvas Commit Graph + 3-Way Conflict Resolver + Visual Interactive Rebase
 - [x] Multi-tier Comparator Plugin System (Built-in + Sandboxed Web + `wasmi` WASM + CLI)
 - [x] Automation Mode daemon, Diff-Regex matching, safe `{{placeholder}}` program triggers & AI Agent bridge
+- [x] Multi-Repo Tab Bar, Compare Any Two Refs + `.patch` export, File History Time-Travel, Insights & Pulse Heatmap, Zero-Dep Syntax Highlighting, 1-Click AI Commit Drafting, & Safe Git Console (`Ctrl+\``)
 - [ ] Built-in PDF, Jupyter Notebook (`.ipynb`), and AST structural comparator plugins
-- [ ] Optional multi-repo dashboard & GitHub/GitLab/Gitea PR inline comment sync
+- [ ] GitHub / GitLab / Gitea PR inline comment sync
 - [ ] Native desktop wrapper option (WebView) & Homebrew / Winget / Cargo packages
 
 ---

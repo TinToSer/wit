@@ -22,6 +22,7 @@ pub fn router() -> Router<AppState> {
         .route("/automation/annotations", get(list_annotations))
         .route("/automation/annotations/{id}", delete(delete_annotation))
         .route("/automation/ai/quick-review", post(quick_ai_review))
+        .route("/automation/ai/commit-message", post(generate_commit_message))
 }
 
 async fn get_config(State(state): State<AppState>) -> Json<AutomationConfig> {
@@ -207,6 +208,172 @@ async fn quick_ai_review(
     state.store.save_annotation(&ann)?;
     let _ = state.events.send(LiveEvent::AiAnnotationCreated(ann.clone()));
     Ok(Json(ann))
+}
+
+#[derive(Deserialize)]
+struct GenerateCommitMsgReq {
+    repo: String,
+    /// `"smart_local"` (instant zero-API heuristic) or any AI provider (`ollama`, `open_ai_compatible`, `gemini`, `anthropic`, `cli_agent`)
+    #[serde(default)]
+    mode: String,
+    provider: Option<AiProvider>,
+    model: Option<String>,
+    endpoint: Option<String>,
+    api_key: Option<String>,
+    api_key_env: Option<String>,
+    cli_command: Option<String>,
+    #[serde(default)]
+    cli_args: Vec<String>,
+}
+
+async fn generate_commit_message(
+    State(state): State<AppState>,
+    Json(req): Json<GenerateCommitMsgReq>,
+) -> ApiResult<Json<Value>> {
+    let rp = PathBuf::from(req.repo.trim());
+    let status = state.git.status(&rp).await?;
+    let diff = state.git.staged_diff_text(&rp).await.unwrap_or_default();
+
+    if status.staged.is_empty() && diff.trim().is_empty() {
+        return Err(ApiError::bad_request(
+            "Stage at least one file before generating a commit message",
+        ));
+    }
+
+    if req.mode != "ai" || req.provider.is_none() {
+        let drafted = synthesize_smart_commit_message(&status.staged, &diff);
+        return Ok(Json(json!({ "message": drafted, "source": "smart_local" })));
+    }
+
+    let provider = req.provider.unwrap();
+    let files_list: Vec<String> = status
+        .staged
+        .iter()
+        .map(|s| format!("{:?}: {}", s.status, s.path))
+        .collect();
+
+    let prompt = format!(
+        "Write a single concise Conventional Commit message (type(scope): summary, optionally followed by a short 2-3 bullet body if needed) for these staged Git changes. Output ONLY the commit message text with no markdown fences.\n\nStaged files:\n{}\n\nStaged diff:\n{}",
+        files_list.join("\n"),
+        diff.chars().take(14_000).collect::<String>()
+    );
+
+    let resp = wit_automation::ai::invoke_ai_agent(wit_automation::ai::AiInvokeParams {
+        provider,
+        model: req.model.as_deref().unwrap_or(""),
+        endpoint: req.endpoint.as_deref(),
+        api_key: req.api_key.as_deref(),
+        api_key_env: req.api_key_env.as_deref(),
+        cli_command: req.cli_command.as_deref(),
+        cli_args: &req.cli_args,
+        prompt: &prompt,
+        repo_path: &rp,
+    })
+    .await?;
+
+    let cleaned = resp
+        .text
+        .trim()
+        .trim_start_matches("```")
+        .trim_end_matches("```")
+        .trim()
+        .to_string();
+
+    Ok(Json(json!({ "message": cleaned, "source": format!("{:?}", provider) })))
+}
+
+fn synthesize_smart_commit_message(staged: &[wit_core::StatusEntry], diff: &str) -> String {
+    let paths: Vec<&str> = staged.iter().map(|s| s.path.as_str()).collect();
+    let all_docs = !paths.is_empty()
+        && paths
+            .iter()
+            .all(|p| p.ends_with(".md") || p.starts_with("docs/") || p.contains("CHANGELOG") || p.contains("LICENSE"));
+    let all_tests = !paths.is_empty()
+        && paths
+            .iter()
+            .all(|p| p.contains("test") || p.contains("spec"));
+    let all_ci = !paths.is_empty() && paths.iter().all(|p| p.starts_with(".github/"));
+    let all_style = !paths.is_empty()
+        && paths
+            .iter()
+            .all(|p| p.ends_with(".css") || p.ends_with(".scss"));
+    let has_added = staged
+        .iter()
+        .any(|s| matches!(s.status, wit_core::FileChangeKind::Added));
+    let has_fix_hint = diff.to_lowercase().contains("fix") || diff.to_lowercase().contains("guard");
+
+    let kind = if all_docs {
+        "docs"
+    } else if all_tests {
+        "test"
+    } else if all_ci {
+        "ci"
+    } else if all_style {
+        "style"
+    } else if has_added {
+        "feat"
+    } else if has_fix_hint {
+        "fix"
+    } else {
+        "refactor"
+    };
+
+    // Infer clean scope from common top directory or crate/component name
+    let scope = paths
+        .first()
+        .and_then(|p| {
+            let segs: Vec<&str> = p.split('/').collect();
+            if segs.len() >= 2 {
+                if segs[0] == "crates" {
+                    Some(segs[1].trim_start_matches("wit-"))
+                } else if segs[0] == "web" {
+                    Some("ui")
+                } else {
+                    Some(segs[0].trim_start_matches('.'))
+                }
+            } else {
+                None
+            }
+        })
+        .unwrap_or("");
+
+    let subject_files = if paths.len() == 1 {
+        std::path::Path::new(paths[0])
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(paths[0])
+            .to_string()
+    } else if paths.len() <= 3 {
+        paths
+            .iter()
+            .map(|p| {
+                std::path::Path::new(p)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or(p)
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    } else {
+        format!("{} files", paths.len())
+    };
+
+    let verb = if has_added && staged.len() == 1 {
+        "add"
+    } else if staged
+        .iter()
+        .all(|s| matches!(s.status, wit_core::FileChangeKind::Deleted))
+    {
+        "remove"
+    } else {
+        "update"
+    };
+
+    if scope.is_empty() {
+        format!("{}: {} {}", kind, verb, subject_files)
+    } else {
+        format!("{}({}): {} {}", kind, scope, verb, subject_files)
+    }
 }
 
 async fn list_presets() -> Json<Vec<WorkflowRule>> {

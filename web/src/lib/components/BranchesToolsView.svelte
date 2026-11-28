@@ -20,6 +20,7 @@
     FolderSearch,
   } from 'lucide-svelte';
   import { api } from '../api';
+  import { tokenizeLine, syntaxClass } from '../highlight';
   import FileBrowserModal from './FileBrowserModal.svelte';
   import type {
     BisectState,
@@ -39,10 +40,11 @@
     branches: BranchInfo[];
     refreshSeq: number;
     onRepoMutated: () => void;
+    onOpenFileHistory?: (path: string) => void;
     onToast: (msg: string, tone?: 'info' | 'ok' | 'err') => void;
   }
 
-  let { repo, branches, refreshSeq, onRepoMutated, onToast }: Props = $props();
+  let { repo, branches, refreshSeq, onRepoMutated, onOpenFileHistory, onToast }: Props = $props();
 
   type SubTab = 'branches' | 'tags' | 'stashes' | 'worktrees' | 'reflog' | 'tree' | 'search';
   let tab = $state<SubTab>('branches');
@@ -465,17 +467,28 @@
             {/if}
             <span>HEAD:/{blameFile || treePath}</span>
           </div>
-          <span class="text-[11px] text-text-3">Works instantaneously even on Tree-Info-Only clones</span>
+          <div class="flex items-center gap-2">
+            {#if blameFile && onOpenFileHistory}
+              <button
+                type="button"
+                onclick={() => onOpenFileHistory(blameFile!)}
+                class="px-2.5 py-1 rounded-lg bg-accent/15 text-accent hover:bg-accent/25 text-[11px] font-semibold flex items-center gap-1"
+              >
+                <History class="w-3 h-3" /> File History
+              </button>
+            {/if}
+            <span class="text-[11px] text-text-3">Works instantaneously even on Tree-Info-Only clones</span>
+          </div>
         </div>
 
         {#if blameFile}
-          <div class="rounded-2xl border border-border-subtle bg-surface-1 overflow-auto max-h-[70vh] font-mono text-[11px]">
+          <div class="rounded-2xl border border-border-subtle bg-surface-1 wit-card overflow-auto max-h-[70vh] font-mono text-[11px]">
             {#each blameLines as bl}
               <div class="flex border-b border-border-subtle/40 hover:bg-surface-2/60">
                 <span class="w-16 shrink-0 px-2 py-0.5 text-accent">{bl.short_sha}</span>
                 <span class="w-32 shrink-0 px-2 py-0.5 text-text-2 truncate" title={bl.summary}>{bl.author}</span>
-                <span class="w-10 shrink-0 text-right pr-2 py-0.5 text-text-3 border-r border-border-subtle">{bl.line_no}</span>
-                <pre class="flex-1 px-3 py-0.5 m-0 whitespace-pre">{bl.content}</pre>
+                <span class="w-10 shrink-0 text-right pr-2 py-0.5 text-text-3 tabular-nums border-r border-border-subtle">{bl.line_no}</span>
+                <pre class="flex-1 px-3 py-0.5 m-0 whitespace-pre">{#each tokenizeLine(bl.content, blameFile) as tok}<span class={syntaxClass(tok.kind)}>{tok.text}</span>{/each}</pre>
               </div>
             {/each}
           </div>

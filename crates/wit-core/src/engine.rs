@@ -622,7 +622,7 @@ impl GitEngine {
     pub async fn read_blob(&self, repo_path: &Path, rev: &str, file_path: &str) -> WitResult<BlobPayload> {
         let bytes = match rev {
             "WORKTREE" => {
-                let full = repo_path.join(file_path);
+                let full = safe_repo_join(repo_path, file_path)?;
                 tokio::fs::read(&full).await.unwrap_or_default()
             }
             "INDEX" => {
@@ -802,7 +802,7 @@ impl GitEngine {
         for p in paths {
             let res = self.run_git(repo_path, &["checkout", "--", p.as_str()]).await;
             if res.is_err() && include_untracked {
-                let full = repo_path.join(p);
+                let full = safe_repo_join(repo_path, p)?;
                 if full.exists() {
                     if full.is_dir() {
                         tokio::fs::remove_dir_all(&full).await?;
@@ -1423,7 +1423,7 @@ impl GitEngine {
         content: &str,
         stage_after: bool,
     ) -> WitResult<()> {
-        let full = repo_path.join(path);
+        let full = safe_repo_join(repo_path, path)?;
         tokio::fs::write(&full, content.as_bytes()).await?;
         if stage_after {
             self.stage_files(repo_path, &[path.to_string()]).await?;
@@ -1641,6 +1641,346 @@ impl GitEngine {
             .map(|l| l.trim().to_string())
             .filter(|l| !l.is_empty())
             .collect())
+    }
+
+    // ---- v0.2 Power Capabilities: Compare Refs, File History, Insights, Patch Export, Safe Console Exec ----
+
+    /// Compare any two refs (branches, tags, or commit SHAs): ahead/behind commits + changed files + diff stats.
+    pub async fn compare_refs(&self, repo_path: &Path, base: &str, head: &str) -> WitResult<RefComparison> {
+        if base.trim().is_empty() || head.trim().is_empty() {
+            return Err(WitError::InvalidArgument("Both `base` and `head` refs are required".into()));
+        }
+        let base_s = base.trim();
+        let head_s = head.trim();
+        let range_ahead = format!("{base_s}..{head_s}");
+        let range_behind = format!("{head_s}..{base_s}");
+
+        let ahead_args = [
+            "log",
+            "--max-count=150",
+            "--format=%H%x1f%h%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%cn%x1f%ct%x1f%s%x1f%b%x1f%D%x1e",
+            &range_ahead,
+        ];
+        let behind_args = [
+            "log",
+            "--max-count=150",
+            "--format=%H%x1f%h%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%cn%x1f%ct%x1f%s%x1f%b%x1f%D%x1e",
+            &range_behind,
+        ];
+        let status_args = ["diff", "--name-status", "-M", base_s, head_s];
+        let numstat_args = ["diff", "--numstat", "-M", base_s, head_s];
+
+        let (ahead_raw, behind_raw, status_raw, numstat_raw) = tokio::join!(
+            self.run_git(repo_path, &ahead_args),
+            self.run_git(repo_path, &behind_args),
+            self.run_git(repo_path, &status_args),
+            self.run_git(repo_path, &numstat_args),
+        );
+
+        let ahead_commits = parse_commit_records(&ahead_raw.unwrap_or_default());
+        let behind_commits = parse_commit_records(&behind_raw.unwrap_or_default());
+
+        let mut numstat_map: HashMap<String, (usize, usize, bool)> = HashMap::new();
+        for line in numstat_raw.unwrap_or_default().lines() {
+            let cols: Vec<&str> = line.split('\t').collect();
+            if cols.len() >= 3 {
+                let path = cols.last().unwrap().to_string();
+                let is_bin = cols[0] == "-" || cols[1] == "-";
+                let adds = cols[0].parse().unwrap_or(0);
+                let dels = cols[1].parse().unwrap_or(0);
+                numstat_map.insert(path, (adds, dels, is_bin));
+            }
+        }
+
+        let mut files = Vec::new();
+        let mut total_adds = 0usize;
+        let mut total_dels = 0usize;
+
+        for line in status_raw?.lines() {
+            let cols: Vec<&str> = line.split('\t').collect();
+            if cols.len() < 2 {
+                continue;
+            }
+            let code = cols[0];
+            let (status, old_path, path) = if code.starts_with('R') && cols.len() >= 3 {
+                (FileChangeKind::Renamed, Some(cols[1].to_string()), cols[2].to_string())
+            } else if code.starts_with('C') && cols.len() >= 3 {
+                (FileChangeKind::Copied, Some(cols[1].to_string()), cols[2].to_string())
+            } else {
+                let st = match code.chars().next().unwrap_or('M') {
+                    'A' => FileChangeKind::Added,
+                    'D' => FileChangeKind::Deleted,
+                    'T' => FileChangeKind::TypeChanged,
+                    _ => FileChangeKind::Modified,
+                };
+                (st, None, cols[1].to_string())
+            };
+
+            let (additions, deletions, is_binary) = numstat_map.get(&path).copied().unwrap_or((0, 0, false));
+            total_adds += additions;
+            total_dels += deletions;
+            files.push(CommitFileChange {
+                path,
+                old_path,
+                status,
+                additions,
+                deletions,
+                is_binary,
+            });
+        }
+
+        Ok(RefComparison {
+            base: base.trim().to_string(),
+            head: head.trim().to_string(),
+            ahead_commits,
+            behind_commits,
+            stats: DiffStats {
+                additions: total_adds,
+                deletions: total_dels,
+                files_changed: files.len(),
+            },
+            files,
+        })
+    }
+
+    /// Commit history for a single file following renames (`git log --follow`).
+    pub async fn file_history(&self, repo_path: &Path, path: &str, limit: usize) -> WitResult<Vec<CommitNode>> {
+        let max_arg = format!("--max-count={}", limit.clamp(1, 300));
+        let raw = self
+            .run_git(
+                repo_path,
+                &[
+                    "log",
+                    "--follow",
+                    &max_arg,
+                    "--format=%H%x1f%h%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%cn%x1f%ct%x1f%s%x1f%b%x1f%D%x1e",
+                    "--",
+                    path,
+                ],
+            )
+            .await
+            .unwrap_or_default();
+        Ok(parse_commit_records(&raw))
+    }
+
+    /// Fast repository pulse & analytics (52-week heatmap, contributors, weekday/hour rhythm, churn hotspots, language breakdown).
+    pub async fn repo_insights(&self, repo_path: &Path) -> WitResult<RepoInsights> {
+        let (log_res, churn_res, ls_res) = tokio::join!(
+            self.run_git(
+                repo_path,
+                &["log", "--max-count=5000", "--format=%an%x1f%ae%x1f%at%x1f%ad", "--date=format:%Y-%m-%d|%w|%H"],
+            ),
+            self.run_git(
+                repo_path,
+                &["log", "--max-count=800", "--pretty=format:", "--name-only"],
+            ),
+            self.run_git(repo_path, &["ls-files"]),
+        );
+
+        let log_raw = log_res.unwrap_or_default();
+        let mut total_commits = 0usize;
+        let mut day_map: HashMap<String, usize> = HashMap::new();
+        let mut weekday_counts = [0usize; 7];
+        let mut hour_counts = [0usize; 24];
+        let mut contrib_map: HashMap<String, ContributorStat> = HashMap::new();
+
+        for line in log_raw.lines() {
+            let parts: Vec<&str> = line.split('\x1f').collect();
+            if parts.len() < 4 {
+                continue;
+            }
+            total_commits += 1;
+            let name = parts[0].to_string();
+            let email = parts[1].to_string();
+            let ts: i64 = parts[2].parse().unwrap_or(0);
+            let date_parts: Vec<&str> = parts[3].split('|').collect();
+            if date_parts.len() == 3 {
+                *day_map.entry(date_parts[0].to_string()).or_insert(0) += 1;
+                if let Ok(wd) = date_parts[1].parse::<usize>() {
+                    if wd < 7 {
+                        weekday_counts[wd] += 1;
+                    }
+                }
+                if let Ok(hr) = date_parts[2].parse::<usize>() {
+                    if hr < 24 {
+                        hour_counts[hr] += 1;
+                    }
+                }
+            }
+
+            let key = email.to_ascii_lowercase();
+            contrib_map
+                .entry(key)
+                .and_modify(|c| {
+                    c.commits += 1;
+                    if ts > c.last_commit_time {
+                        c.last_commit_time = ts;
+                    }
+                    if ts < c.first_commit_time {
+                        c.first_commit_time = ts;
+                    }
+                })
+                .or_insert(ContributorStat {
+                    name,
+                    email,
+                    commits: 1,
+                    last_commit_time: ts,
+                    first_commit_time: ts,
+                });
+        }
+
+        let mut heatmap: Vec<DayActivity> = day_map
+            .into_iter()
+            .map(|(date, count)| DayActivity { date, count })
+            .collect();
+        heatmap.sort_by(|a, b| a.date.cmp(&b.date));
+
+        let mut contributors: Vec<ContributorStat> = contrib_map.into_values().collect();
+        contributors.sort_by(|a, b| b.commits.cmp(&a.commits));
+        let total_contributors = contributors.len();
+        contributors.truncate(20);
+
+        // File churn hotspots
+        let mut churn_map: HashMap<String, usize> = HashMap::new();
+        for line in churn_res.unwrap_or_default().lines() {
+            let trimmed = line.trim();
+            if !trimmed.is_empty() {
+                *churn_map.entry(trimmed.to_string()).or_insert(0) += 1;
+            }
+        }
+        let mut file_churn: Vec<FileChurn> = churn_map
+            .into_iter()
+            .map(|(path, touches)| FileChurn { path, touches })
+            .collect();
+        file_churn.sort_by(|a, b| b.touches.cmp(&a.touches).then_with(|| a.path.cmp(&b.path)));
+        file_churn.truncate(15);
+
+        // Language breakdown from tracked files
+        let ls_raw = ls_res.unwrap_or_default();
+        let mut lang_map: HashMap<&'static str, usize> = HashMap::new();
+        let mut total_files = 0usize;
+        for line in ls_raw.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            total_files += 1;
+            let lang = classify_language(trimmed);
+            *lang_map.entry(lang).or_insert(0) += 1;
+        }
+        let mut languages: Vec<LanguageStat> = lang_map
+            .into_iter()
+            .map(|(language, files)| LanguageStat {
+                language: language.to_string(),
+                files,
+                percent: if total_files > 0 {
+                    ((files as f32 / total_files as f32) * 1000.0).round() / 10.0
+                } else {
+                    0.0
+                },
+            })
+            .collect();
+        languages.sort_by(|a, b| b.files.cmp(&a.files));
+        languages.truncate(10);
+
+        Ok(RepoInsights {
+            total_commits,
+            total_contributors,
+            total_files,
+            heatmap,
+            weekday_counts,
+            hour_counts,
+            contributors,
+            file_churn,
+            languages,
+        })
+    }
+
+    /// Export a standard `.patch` for a single commit or a `base..head` range.
+    pub async fn export_patch(
+        &self,
+        repo_path: &Path,
+        rev: &str,
+        base: Option<&str>,
+    ) -> WitResult<String> {
+        match base.filter(|b| !b.trim().is_empty()) {
+            Some(b) => self.run_git(repo_path, &["diff", b.trim(), rev.trim()]).await,
+            None => self.run_git(repo_path, &["format-patch", "--stdout", "-1", rev.trim()]).await,
+        }
+    }
+
+    /// Returns the staged diff text (for AI / Smart Commit Message generation).
+    pub async fn staged_diff_text(&self, repo_path: &Path) -> WitResult<String> {
+        self.run_git(repo_path, &["diff", "--cached"]).await
+    }
+
+    /// Executes an explicit `git <args...>` command without invoking a shell and returns structured output + timing.
+    pub async fn exec_safe_git(&self, repo_path: &Path, args: &[String]) -> WitResult<GitExecResult> {
+        if args.is_empty() {
+            return Err(WitError::InvalidArgument("Provide at least one git subcommand".into()));
+        }
+        let start = std::time::Instant::now();
+        let output = Self::git_cmd(Some(repo_path))
+            .args(args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output()
+            .await?;
+
+        Ok(GitExecResult {
+            command: format!("git {}", args.join(" ")),
+            stdout: String::from_utf8_lossy(&output.stdout).to_string(),
+            stderr: String::from_utf8_lossy(&output.stderr).to_string(),
+            exit_code: output.status.code().unwrap_or(-1),
+            duration_ms: start.elapsed().as_millis() as u64,
+        })
+    }
+}
+
+/// Ensures relative paths cannot escape the repository root via `..` or absolute paths.
+fn safe_repo_join(repo_path: &Path, rel: &str) -> WitResult<PathBuf> {
+    let p = Path::new(rel);
+    if p.is_absolute() {
+        return Err(WitError::InvalidArgument(format!("Absolute path not permitted: {}", rel)));
+    }
+    for comp in p.components() {
+        if matches!(comp, std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_)) {
+            return Err(WitError::InvalidArgument(format!("Path traversal not permitted: {}", rel)));
+        }
+    }
+    Ok(repo_path.join(p))
+}
+
+fn classify_language(path: &str) -> &'static str {
+    let ext = Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        "rs" => "Rust",
+        "ts" | "tsx" | "mts" => "TypeScript",
+        "js" | "jsx" | "mjs" | "cjs" => "JavaScript",
+        "svelte" => "Svelte",
+        "vue" => "Vue",
+        "go" => "Go",
+        "py" => "Python",
+        "css" | "scss" | "less" => "CSS",
+        "html" | "htm" => "HTML",
+        "json" => "JSON",
+        "yaml" | "yml" => "YAML",
+        "toml" => "TOML",
+        "md" | "mdx" => "Markdown",
+        "c" | "h" => "C",
+        "cpp" | "cc" | "cxx" | "hpp" => "C++",
+        "java" => "Java",
+        "cs" => "C#",
+        "rb" => "Ruby",
+        "php" => "PHP",
+        "sql" => "SQL",
+        "sh" | "bash" | "zsh" | "ps1" => "Shell",
+        "svg" | "png" | "jpg" | "jpeg" | "webp" | "gif" => "Assets",
+        _ => "Other",
     }
 }
 

@@ -5,6 +5,8 @@
     GitCommitHorizontal,
     FileDiff,
     Wrench,
+    GitCompareArrows,
+    Activity,
     Puzzle,
     Zap,
     GitFork,
@@ -19,6 +21,9 @@
     MemoryStick,
     AlertTriangle,
     FolderTree,
+    Terminal,
+    Plus,
+    X,
   } from 'lucide-svelte';
   import { api, connectLiveEvents } from './lib/api';
   import CloneModal from './lib/components/CloneModal.svelte';
@@ -26,9 +31,13 @@
   import CommitGraph from './lib/components/CommitGraph.svelte';
   import ChangesView from './lib/components/ChangesView.svelte';
   import BranchesToolsView from './lib/components/BranchesToolsView.svelte';
+  import CompareView from './lib/components/CompareView.svelte';
+  import InsightsView from './lib/components/InsightsView.svelte';
   import PluginsView from './lib/components/PluginsView.svelte';
   import AutomationView from './lib/components/AutomationView.svelte';
   import RebaseModal from './lib/components/RebaseModal.svelte';
+  import FileHistoryModal from './lib/components/FileHistoryModal.svelte';
+  import ConsoleDrawer from './lib/components/ConsoleDrawer.svelte';
   import CommandPalette, { type PaletteItem } from './lib/components/CommandPalette.svelte';
   import type {
     AiAnnotation,
@@ -36,6 +45,7 @@
     BranchInfo,
     CloneProgress,
     CommitNode,
+    GitCommandLogEvent,
     RecentRepo,
     RepoInfo,
     RepoStatus,
@@ -43,11 +53,17 @@
     SystemStats,
   } from './lib/types';
 
-  type ActiveTab = 'graph' | 'changes' | 'tools' | 'plugins' | 'automation';
+  type ActiveTab = 'graph' | 'changes' | 'tools' | 'compare' | 'insights' | 'plugins' | 'automation';
+
+  interface RepoTab {
+    path: string;
+    name: string;
+  }
 
   let activeTab = $state<ActiveTab>('graph');
   let darkMode = $state(true);
 
+  let openTabs = $state<RepoTab[]>([]);
   let currentRepo = $state('');
   let repoInfo = $state<RepoInfo | null>(null);
   let repoStatus = $state<RepoStatus | null>(null);
@@ -61,6 +77,11 @@
   let cloneProgress = $state<CloneProgress | null>(null);
 
   let paletteOpen = $state(false);
+  let consoleOpen = $state(false);
+  let gitLiveLogs = $state<GitCommandLogEvent[]>([]);
+  let fileHistoryPath = $state<string | null>(null);
+  let compareRefsState = $state<{ base: string; head: string }>({ base: 'HEAD~1', head: 'HEAD' });
+
   let rebaseState = $state<{ open: boolean; ontoSha: string; commits: CommitNode[] }>({
     open: false,
     ontoSha: '',
@@ -94,6 +115,55 @@
       (repoStatus?.conflicted.length ?? 0)
   );
 
+  function repoDisplayName(path: string): string {
+    const clean = path.replace(/[\\/]+$/, '');
+    const parts = clean.split(/[\\/]/);
+    return parts[parts.length - 1] || path;
+  }
+
+  function persistTabs(tabs: RepoTab[]) {
+    try {
+      localStorage.setItem('wit.openRepos', JSON.stringify(tabs));
+    } catch {}
+  }
+
+  function ensureRepoTab(path: string, name?: string) {
+    if (!path) return;
+    const norm = path.toLowerCase();
+    const existing = openTabs.find((t) => t.path.toLowerCase() === norm);
+    if (existing) {
+      if (name && existing.name !== name) {
+        openTabs = openTabs.map((t) => (t.path.toLowerCase() === norm ? { ...t, name } : t));
+        persistTabs(openTabs);
+      }
+      return;
+    }
+    openTabs = [...openTabs, { path, name: name || repoDisplayName(path) }];
+    persistTabs(openTabs);
+  }
+
+  function closeRepoTab(path: string) {
+    const norm = path.toLowerCase();
+    const idx = openTabs.findIndex((t) => t.path.toLowerCase() === norm);
+    if (idx < 0) return;
+    const next = openTabs.filter((t) => t.path.toLowerCase() !== norm);
+    openTabs = next;
+    persistTabs(next);
+
+    if (currentRepo.toLowerCase() === norm) {
+      const fallback = next[Math.min(idx, next.length - 1)];
+      if (fallback) {
+        openRepoPath(fallback.path, true);
+      } else {
+        currentRepo = '';
+        repoInfo = null;
+        repoStatus = null;
+        branches = [];
+        annotations = [];
+      }
+    }
+  }
+
   function pushToast(msg: string, tone: 'info' | 'ok' | 'err' = 'info') {
     const id = nextToastId++;
     toasts = [...toasts.slice(-3), { id, msg, tone }];
@@ -121,22 +191,24 @@
       repoStatus = st;
       branches = br;
       annotations = anns;
+      ensureRepoTab(info.path, info.name);
       refreshSeq++;
     } catch (e: unknown) {
       pushToast(e instanceof Error ? e.message : String(e), 'err');
     }
   }
 
-  async function openRepoPath(path: string) {
+  async function openRepoPath(path: string, silent = false) {
     if (!path.trim()) return;
     try {
       const info = await api.openRepo(path.trim());
       currentRepo = info.path;
       repoInfo = info;
+      ensureRepoTab(info.path, info.name);
       const rec = await api.recentRepos();
       recentRepos = rec.repos;
       await refreshRepo();
-      pushToast(`Opened ${info.name}`, 'ok');
+      if (!silent) pushToast(`Opened ${info.name}`, 'ok');
     } catch (e: unknown) {
       pushToast(e instanceof Error ? e.message : String(e), 'err');
     }
@@ -144,6 +216,11 @@
 
   function promptOpenLocal() {
     openRepoModal = true;
+  }
+
+  function openCompareRefs(base: string, head: string) {
+    compareRefsState = { base, head };
+    activeTab = 'compare';
   }
 
   async function doSync(kind: 'fetch' | 'pull' | 'push') {
@@ -179,11 +256,14 @@
     { id: 'pull', label: 'Git Pull', hint: 'Remote', action: () => doSync('pull') },
     { id: 'push', label: 'Git Push', hint: 'Remote', action: () => doSync('push') },
     { id: 'auto', label: `${autoConfig.enabled ? 'Pause' : 'Enable'} Automation Mode`, hint: 'Daemon', action: toggleAutomationMaster },
+    { id: 'console', label: `${consoleOpen ? 'Close' : 'Open'} Safe Git Console Drawer`, hint: 'Ctrl+`', action: () => (consoleOpen = !consoleOpen) },
     { id: 'tab-graph', label: 'Go to Commit Graph & History', hint: '1', action: () => (activeTab = 'graph') },
     { id: 'tab-changes', label: 'Go to Working Tree & Staging', hint: '2', action: () => (activeTab = 'changes') },
     { id: 'tab-tools', label: 'Go to Branches, Reflog, Tree, Blame & Bisect', hint: '3', action: () => (activeTab = 'tools') },
-    { id: 'tab-plugins', label: 'Go to File Comparator Plugins', hint: '4', action: () => (activeTab = 'plugins') },
-    { id: 'tab-auto', label: 'Go to Automation Rules & AI Agents', hint: '5', action: () => (activeTab = 'automation') },
+    { id: 'tab-compare', label: 'Go to Compare Any Two Refs & Patch Export', hint: '4', action: () => (activeTab = 'compare') },
+    { id: 'tab-insights', label: 'Go to Repository Insights & Pulse Analytics', hint: '5', action: () => (activeTab = 'insights') },
+    { id: 'tab-plugins', label: 'Go to File Comparator Plugins', hint: '6', action: () => (activeTab = 'plugins') },
+    { id: 'tab-auto', label: 'Go to Automation Rules & AI Agents', hint: '7', action: () => (activeTab = 'automation') },
     { id: 'theme', label: 'Toggle Dark / Light Theme', hint: 'UI', action: toggleTheme },
   ]);
 
@@ -194,6 +274,13 @@
       if (savedTheme === 'light') {
         darkMode = false;
         document.documentElement.classList.remove('dark');
+      }
+      const savedTabs = localStorage.getItem('wit.openRepos');
+      if (savedTabs) {
+        const parsed = JSON.parse(savedTabs);
+        if (Array.isArray(parsed)) {
+          openTabs = parsed.filter((t) => t && typeof t.path === 'string' && typeof t.name === 'string');
+        }
       }
     } catch {}
     (async () => {
@@ -206,9 +293,10 @@
         recentRepos = rec.repos;
         autoConfig = cfg;
         runs = runList;
-        const initial = rec.default_repo || rec.repos[0]?.path;
+        const initial = rec.default_repo || openTabs[0]?.path || rec.repos[0]?.path;
         if (initial) {
           currentRepo = initial;
+          ensureRepoTab(initial);
           await refreshRepo();
         }
       } catch (e: unknown) {
@@ -237,6 +325,8 @@
       } else if (evt.event === 'ai_annotation_created') {
         annotations = [evt, ...annotations];
         pushToast(`AI Agent (${evt.agent_name}) reviewed ${evt.commit_sha.slice(0, 7)}`, 'ok');
+      } else if (evt.event === 'git_command_log') {
+        gitLiveLogs = [...gitLiveLogs.slice(-79), evt];
       } else if (evt.event === 'notification') {
         pushToast(`${evt.title}: ${evt.body}`, evt.severity === 'critical' ? 'err' : 'info');
       }
@@ -248,6 +338,11 @@
         paletteOpen = !paletteOpen;
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && (e.key === '`' || e.code === 'Backquote')) {
+        e.preventDefault();
+        consoleOpen = !consoleOpen;
+        return;
+      }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) {
         return;
@@ -255,8 +350,10 @@
       if (e.key === '1') activeTab = 'graph';
       else if (e.key === '2') activeTab = 'changes';
       else if (e.key === '3') activeTab = 'tools';
-      else if (e.key === '4') activeTab = 'plugins';
-      else if (e.key === '5') activeTab = 'automation';
+      else if (e.key === '4') activeTab = 'compare';
+      else if (e.key === '5') activeTab = 'insights';
+      else if (e.key === '6') activeTab = 'plugins';
+      else if (e.key === '7') activeTab = 'automation';
     };
     window.addEventListener('keydown', onKey);
 
@@ -291,6 +388,7 @@
 
       <!-- Repo selector -->
       <select
+        aria-label="Recent repositories"
         value={currentRepo}
         onchange={(e) => openRepoPath((e.target as HTMLSelectElement).value)}
         class="px-2.5 py-1.5 rounded-xl bg-surface-2 border border-border-subtle text-xs font-medium text-text-1 max-w-[200px] truncate"
@@ -412,6 +510,47 @@
     </div>
   </header>
 
+  <!-- Multi-Repo Tab Bar -->
+  {#if openTabs.length > 0}
+    <div class="h-8 shrink-0 px-2 border-b border-border-subtle bg-surface-0 flex items-center gap-1 overflow-x-auto">
+      {#each openTabs as tab (tab.path)}
+        {@const isActive = currentRepo.toLowerCase() === tab.path.toLowerCase()}
+        <div
+          class="group flex items-center gap-1.5 pl-2.5 pr-1 py-0.5 rounded-lg text-[11px] transition-colors shrink-0 max-w-[200px] border {isActive
+            ? 'bg-surface-1 border-border-strong text-text-1 font-semibold shadow-2xs'
+            : 'border-transparent text-text-2 hover:bg-surface-1/70 hover:text-text-1'}"
+        >
+          <button
+            type="button"
+            onclick={() => !isActive && openRepoPath(tab.path, true)}
+            title={tab.path}
+            class="flex items-center gap-1.5 min-w-0 truncate"
+          >
+            <span class="w-1.5 h-1.5 rounded-full shrink-0 {isActive ? 'bg-accent' : 'bg-text-3/50'}"></span>
+            <span class="truncate">{tab.name}</span>
+          </button>
+          <button
+            type="button"
+            onclick={() => closeRepoTab(tab.path)}
+            title="Close repository tab"
+            aria-label={`Close ${tab.name}`}
+            class="p-0.5 rounded hover:bg-surface-3 text-text-3 hover:text-text-1 opacity-60 group-hover:opacity-100 shrink-0"
+          >
+            <X class="w-3 h-3" />
+          </button>
+        </div>
+      {/each}
+      <button
+        type="button"
+        onclick={promptOpenLocal}
+        title="Open another repository in a new tab"
+        class="p-1 rounded-lg text-text-3 hover:text-text-1 hover:bg-surface-1 transition-colors shrink-0"
+      >
+        <Plus class="w-3.5 h-3.5" />
+      </button>
+    </div>
+  {/if}
+
   <!-- Repo Special State Alert (Merge / Rebase / Bisect in progress) -->
   {#if repoInfo && repoInfo.state !== 'clean'}
     <div class="px-4 py-1.5 bg-amber-500/12 border-b border-amber-500/30 flex items-center justify-between text-xs text-warn">
@@ -462,8 +601,10 @@
         { id: 'graph' as ActiveTab, title: 'History & Graph (1)', Icon: GitCommitHorizontal, badge: 0 },
         { id: 'changes' as ActiveTab, title: 'Changes & Staging (2)', Icon: FileDiff, badge: dirtyCount },
         { id: 'tools' as ActiveTab, title: 'Branches, Reflog, Tree & Bisect (3)', Icon: Wrench, badge: 0 },
-        { id: 'plugins' as ActiveTab, title: 'Comparator Plugins (4)', Icon: Puzzle, badge: 0 },
-        { id: 'automation' as ActiveTab, title: 'Automation & AI Workflows (5)', Icon: Zap, badge: 0 },
+        { id: 'compare' as ActiveTab, title: 'Compare Refs & Patch Export (4)', Icon: GitCompareArrows, badge: 0 },
+        { id: 'insights' as ActiveTab, title: 'Repository Insights & Pulse (5)', Icon: Activity, badge: 0 },
+        { id: 'plugins' as ActiveTab, title: 'Comparator Plugins (6)', Icon: Puzzle, badge: 0 },
+        { id: 'automation' as ActiveTab, title: 'Automation & AI Workflows (7)', Icon: Zap, badge: 0 },
       ] as nav}
         <button
           onclick={() => (activeTab = nav.id)}
@@ -485,81 +626,123 @@
       {/each}
     </nav>
 
-    <!-- Active Content Area -->
-    <main class="flex-1 overflow-hidden relative">
-      {#key activeTab}
-        <div in:fade={{ duration: 110 }} class="h-full w-full">
-      {#if !currentRepo && (activeTab === 'graph' || activeTab === 'changes' || activeTab === 'tools')}
-        <div class="h-full flex flex-col items-center justify-center gap-4 text-center p-6">
-          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent/20 to-accent-2/20 border border-accent/30 flex items-center justify-center wit-card">
-            <GitBranch class="w-8 h-8 text-accent" />
+    <!-- Active Content Area + Slide-Up Console -->
+    <div class="flex-1 min-w-0 flex flex-col overflow-hidden">
+      <main class="flex-1 overflow-hidden relative">
+        {#key activeTab}
+          <div in:fade={{ duration: 110 }} class="h-full w-full">
+            {#if !currentRepo && (activeTab === 'graph' || activeTab === 'changes' || activeTab === 'tools' || activeTab === 'compare' || activeTab === 'insights')}
+              <div class="h-full flex flex-col items-center justify-center gap-4 text-center p-6">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent/20 to-accent-2/20 border border-accent/30 flex items-center justify-center wit-card">
+                  <GitBranch class="w-8 h-8 text-accent" />
+                </div>
+                <div class="space-y-1">
+                  <h1 class="text-lg font-bold text-text-1">Welcome to wit</h1>
+                  <p class="text-xs text-text-2 max-w-md">
+                    Ultra-low-footprint Web Git Client with Tree-Info-Only partial cloning, syntax-highlighted comparator plugins, insights analytics, and AI workflow automation.
+                  </p>
+                </div>
+                <div class="flex gap-2.5">
+                  <button
+                    onclick={() => (cloneOpen = true)}
+                    class="px-4 py-2 rounded-xl bg-accent text-on-accent font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-accent/20 hover:brightness-110 transition-all"
+                  >
+                    <GitFork class="w-4 h-4" /> Clone Repository
+                  </button>
+                  <button
+                    onclick={promptOpenLocal}
+                    class="px-4 py-2 rounded-xl bg-surface-1 border border-border-strong text-text-1 text-xs font-medium flex items-center gap-1.5 hover:bg-surface-2 wit-card transition-all"
+                  >
+                    <FolderOpen class="w-4 h-4" /> Open Local Repo
+                  </button>
+                </div>
+              </div>
+            {:else if activeTab === 'graph'}
+              <CommitGraph
+                repo={currentRepo}
+                {branches}
+                {annotations}
+                {refreshSeq}
+                onRepoMutated={refreshRepo}
+                onToast={pushToast}
+                onOpenRebase={(ontoSha, commits) => (rebaseState = { open: true, ontoSha, commits })}
+                onOpenFileHistory={(p) => (fileHistoryPath = p)}
+                onCompareRef={openCompareRefs}
+              />
+            {:else if activeTab === 'changes'}
+              <ChangesView
+                repo={currentRepo}
+                status={repoStatus}
+                onRepoMutated={refreshRepo}
+                onToast={pushToast}
+                onOpenFileHistory={(p) => (fileHistoryPath = p)}
+              />
+            {:else if activeTab === 'tools'}
+              <BranchesToolsView
+                repo={currentRepo}
+                {branches}
+                {refreshSeq}
+                onRepoMutated={refreshRepo}
+                onToast={pushToast}
+                onOpenFileHistory={(p) => (fileHistoryPath = p)}
+              />
+            {:else if activeTab === 'compare'}
+              <CompareView
+                repo={currentRepo}
+                {branches}
+                initialBase={compareRefsState.base}
+                initialHead={compareRefsState.head}
+                onOpenFileHistory={(p) => (fileHistoryPath = p)}
+                onToast={pushToast}
+              />
+            {:else if activeTab === 'insights'}
+              <InsightsView
+                repo={currentRepo}
+                {refreshSeq}
+                onOpenFileHistory={(p) => (fileHistoryPath = p)}
+                onToast={pushToast}
+              />
+            {:else if activeTab === 'plugins'}
+              <PluginsView onToast={pushToast} />
+            {:else if activeTab === 'automation'}
+              <AutomationView
+                repo={currentRepo}
+                config={autoConfig}
+                {runs}
+                {annotations}
+                onConfigChanged={(cfg) => (autoConfig = cfg)}
+                onToast={pushToast}
+              />
+            {/if}
           </div>
-          <div class="space-y-1">
-            <h1 class="text-lg font-bold text-text-1">Welcome to wit</h1>
-            <p class="text-xs text-text-2 max-w-md">
-              Ultra-low-footprint Web Git Client with Tree-Info-Only partial cloning, extensible file comparator plugins, and AI workflow automation.
-            </p>
-          </div>
-          <div class="flex gap-2.5">
-            <button
-              onclick={() => (cloneOpen = true)}
-              class="px-4 py-2 rounded-xl bg-accent text-on-accent font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-accent/20 hover:brightness-110 transition-all"
-            >
-              <GitFork class="w-4 h-4" /> Clone Repository
-            </button>
-            <button
-              onclick={promptOpenLocal}
-              class="px-4 py-2 rounded-xl bg-surface-1 border border-border-strong text-text-1 text-xs font-medium flex items-center gap-1.5 hover:bg-surface-2 wit-card transition-all"
-            >
-              <FolderOpen class="w-4 h-4" /> Open Local Repo
-            </button>
-          </div>
-        </div>
-      {:else if activeTab === 'graph'}
-        <CommitGraph
-          repo={currentRepo}
-          {branches}
-          {annotations}
-          {refreshSeq}
-          onRepoMutated={refreshRepo}
-          onToast={pushToast}
-          onOpenRebase={(ontoSha, commits) => (rebaseState = { open: true, ontoSha, commits })}
-        />
-      {:else if activeTab === 'changes'}
-        <ChangesView
-          repo={currentRepo}
-          status={repoStatus}
-          onRepoMutated={refreshRepo}
-          onToast={pushToast}
-        />
-      {:else if activeTab === 'tools'}
-        <BranchesToolsView
-          repo={currentRepo}
-          {branches}
-          {refreshSeq}
-          onRepoMutated={refreshRepo}
-          onToast={pushToast}
-        />
-      {:else if activeTab === 'plugins'}
-        <PluginsView onToast={pushToast} />
-      {:else if activeTab === 'automation'}
-        <AutomationView
-          repo={currentRepo}
-          config={autoConfig}
-          {runs}
-          {annotations}
-          onConfigChanged={(cfg) => (autoConfig = cfg)}
-          onToast={pushToast}
-        />
-      {/if}
-        </div>
-      {/key}
-    </main>
+        {/key}
+      </main>
+
+      <!-- Slide-Up Safe Git Console Drawer (Ctrl+`) -->
+      <ConsoleDrawer
+        open={consoleOpen}
+        repo={currentRepo}
+        liveLogs={gitLiveLogs}
+        onClose={() => (consoleOpen = false)}
+        onRepoMutated={refreshRepo}
+      />
+    </div>
   </div>
 
   <!-- Minimal Resource Footprint Status Bar -->
   <footer class="h-7 shrink-0 px-3 border-t border-border-subtle bg-surface-1 flex items-center justify-between text-[11px] text-text-2 font-mono tabular-nums">
     <div class="flex items-center gap-3 truncate">
+      <button
+        type="button"
+        onclick={() => (consoleOpen = !consoleOpen)}
+        title="Toggle Safe Git Console (Ctrl+`)"
+        class="px-1.5 py-0.5 rounded flex items-center gap-1 transition-colors shrink-0 {consoleOpen
+          ? 'bg-accent/18 text-accent'
+          : 'hover:bg-surface-2 text-text-2 hover:text-text-1'}"
+      >
+        <Terminal class="w-3 h-3" />
+        <span>Console</span>
+      </button>
       <span class="truncate">{currentRepo || 'No repository loaded'}</span>
       {#if repoInfo?.remotes[0]}
         <span class="hidden md:inline text-text-3 truncate max-w-xs">{repoInfo.remotes[0].fetch_url}</span>
@@ -602,6 +785,13 @@
   onClose={() => (rebaseState.open = false)}
   onDone={refreshRepo}
   onToast={pushToast}
+/>
+
+<FileHistoryModal
+  open={fileHistoryPath !== null}
+  repo={currentRepo}
+  path={fileHistoryPath ?? ''}
+  onClose={() => (fileHistoryPath = null)}
 />
 
 <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => (paletteOpen = false)} />

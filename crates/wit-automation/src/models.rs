@@ -291,4 +291,12 @@ pub enum LiveEvent {
         watched_repos: usize,
         uptime_secs: u64,
     },
+    GitCommandLog {
+        command: String,
+        repo_path: String,
+        duration_ms: u64,
+        success: bool,
+        summary: String,
+        timestamp: i64,
+    },
 }

@@ -4,6 +4,21 @@ All notable changes to **wit** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-28
+
+### Added
+- **Multi-Repo Tab Bar**: Open, switch, and close multiple repositories side-by-side with persisted tab state (`localStorage`).
+- **Compare Any Two Refs & `.patch` Export (`CompareView`)**: Diff any branch, tag, or commit SHA against any other ref with ahead/behind commit counts, changed-file comparator host, and 1-click `.patch` download (`/api/git/compare`, `/api/git/patch`).
+- **Repository Insights & Pulse Analytics (`InsightsView`)**: Pure SVG 52-week contribution heatmap, top contributors leaderboard, weekday & 24-hour commit rhythm charts, language breakdown bar, and file churn hotspots with direct File History links (`/api/git/insights`).
+- **File History Time-Travel (`FileHistoryModal`)**: Inspect full `git log --follow` evolution of any file across renames and compare against parent commit or `HEAD` using any registered Comparator Plugin (`/api/git/file-history`).
+- **Zero-Dependency Syntax Highlighting (`highlight.ts`)**: Instant dual-theme (Obsidian Dark & Pearl Light) syntax highlighting in Unified Diffs, Split Diffs, and Blame views with a live toggle.
+- **1-Click AI / Smart Local Commit Message Drafting**: Draft conventional commit messages from staged changes offline (zero-latency local synthesizer) or via Ollama, OpenAI-compatible, Gemini, or Anthropic (`/api/automation/ai/commit-message`).
+- **Power-User Navigation & Slide-Up Safe Git Console (`Ctrl+\``)**: Right-click commit context menu (checkout, branch, tag, compare vs HEAD, cherry-pick, revert, reset soft/mixed/hard, rebase, export `.patch`, copy SHA/subject), Vim-style `j`/`k` and arrow commit navigation, custom `InputActionModal` replacing native browser prompts, and a non-shell `argv` Git Console drawer with live command log stream (`/api/git/exec`).
+
+### Security
+- **Localhost-Only CORS**: Restricted API CORS origins strictly to `127.0.0.1` and `localhost`.
+- **Repository Path-Traversal Guards**: Added `safe_repo_join` across `read_blob`, `discard_files`, and `resolve_conflict` to block `..` or absolute paths escaping the repository root.
+
 ## [0.1.0] - 2026-11-27
 
 ### Added

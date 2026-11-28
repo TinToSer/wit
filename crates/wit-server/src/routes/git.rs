@@ -39,6 +39,11 @@ pub fn router() -> Router<AppState> {
         .route("/git/conflict", get(conflict_file))
         .route("/git/bisect", get(bisect_status))
         .route("/git/search", get(search_repo))
+        .route("/git/compare", get(compare_refs))
+        .route("/git/file-history", get(file_history))
+        .route("/git/insights", get(repo_insights))
+        .route("/git/patch", get(export_patch))
+        .route("/git/exec", post(exec_safe_git))
         // Staging & Commit
         .route("/git/stage", post(stage_files))
         .route("/git/unstage", post(unstage_files))
@@ -881,4 +886,95 @@ async fn bisect_mark(State(state): State<AppState>, Json(req): Json<BisectMarkRe
     let rp = require_repo(&req.repo)?;
     let out = state.git.bisect_mark(&rp, &req.verdict).await?;
     Ok(Json(json!({ "ok": true, "output": out })))
+}
+
+// ---- v0.2 Compare Refs, File History, Insights, Patch Export, Safe Console Exec ----
+
+#[derive(Deserialize)]
+struct CompareParams {
+    repo: String,
+    base: String,
+    head: String,
+}
+
+async fn compare_refs(
+    State(state): State<AppState>,
+    Query(q): Query<CompareParams>,
+) -> ApiResult<Json<RefComparison>> {
+    let rp = require_repo(&q.repo)?;
+    Ok(Json(state.git.compare_refs(&rp, &q.base, &q.head).await?))
+}
+
+#[derive(Deserialize)]
+struct FileHistoryParams {
+    repo: String,
+    path: String,
+    limit: Option<usize>,
+}
+
+async fn file_history(
+    State(state): State<AppState>,
+    Query(q): Query<FileHistoryParams>,
+) -> ApiResult<Json<Vec<CommitNode>>> {
+    let rp = require_repo(&q.repo)?;
+    Ok(Json(
+        state
+            .git
+            .file_history(&rp, &q.path, q.limit.unwrap_or(100))
+            .await?,
+    ))
+}
+
+async fn repo_insights(
+    State(state): State<AppState>,
+    Query(p): Query<RepoParam>,
+) -> ApiResult<Json<RepoInsights>> {
+    let rp = require_repo(&p.repo)?;
+    Ok(Json(state.git.repo_insights(&rp).await?))
+}
+
+#[derive(Deserialize)]
+struct PatchParams {
+    repo: String,
+    rev: String,
+    base: Option<String>,
+}
+
+async fn export_patch(
+    State(state): State<AppState>,
+    Query(q): Query<PatchParams>,
+) -> ApiResult<Json<Value>> {
+    let rp = require_repo(&q.repo)?;
+    let patch = state
+        .git
+        .export_patch(&rp, &q.rev, q.base.as_deref())
+        .await?;
+    Ok(Json(json!({ "patch": patch })))
+}
+
+#[derive(Deserialize)]
+struct ExecGitReq {
+    repo: String,
+    args: Vec<String>,
+}
+
+async fn exec_safe_git(
+    State(state): State<AppState>,
+    Json(req): Json<ExecGitReq>,
+) -> ApiResult<Json<GitExecResult>> {
+    let rp = require_repo(&req.repo)?;
+    let res = state.git.exec_safe_git(&rp, &req.args).await?;
+    let _ = state.events.send(LiveEvent::GitCommandLog {
+        command: res.command.clone(),
+        repo_path: req.repo,
+        duration_ms: res.duration_ms,
+        success: res.exit_code == 0,
+        summary: if res.exit_code == 0 {
+            format!("exit 0 ({} chars)", res.stdout.len())
+        } else {
+            format!("exit {}: {}", res.exit_code, res.stderr.lines().next().unwrap_or(""))
+        },
+        timestamp: chrono::Utc::now().timestamp(),
+    });
+    Ok(Json(res))
 }
